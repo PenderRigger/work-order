@@ -123,13 +123,13 @@ export default function NewCustomerPage() {
       >
         <h3>Customer details</h3>
         {error ? <p className="login-error">{error}</p> : null}
-        <div className="field"><label>Customer name</label><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-        <div className="field"><label>Email</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
-        <div className="field"><label>Phone</label><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
-        <div className="field"><label>Boat name</label><input value={form.boat_name} onChange={(e) => setForm({ ...form, boat_name: e.target.value })} /></div>
-        <div className="field"><label>Boat type</label><input value={form.boat_type} onChange={(e) => setForm({ ...form, boat_type: e.target.value })} /></div>
-        <div className="field"><label>Boat location</label><input value={form.boat_location} onChange={(e) => setForm({ ...form, boat_location: e.target.value })} /></div>
-        <div className="field"><label>Notes</label><textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
+        <div className="field"><label htmlFor="new-customer-name">Customer name</label><input id="new-customer-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+        <div className="field"><label htmlFor="new-customer-email">Email</label><input id="new-customer-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+        <div className="field"><label htmlFor="new-customer-phone">Phone</label><input id="new-customer-phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+        <div className="field"><label htmlFor="new-customer-boat-name">Boat name</label><input id="new-customer-boat-name" value={form.boat_name} onChange={(e) => setForm({ ...form, boat_name: e.target.value })} /></div>
+        <div className="field"><label htmlFor="new-customer-boat-type">Boat type</label><input id="new-customer-boat-type" value={form.boat_type} onChange={(e) => setForm({ ...form, boat_type: e.target.value })} /></div>
+        <div className="field"><label htmlFor="new-customer-boat-location">Boat location</label><input id="new-customer-boat-location" value={form.boat_location} onChange={(e) => setForm({ ...form, boat_location: e.target.value })} /></div>
+        <div className="field"><label htmlFor="new-customer-notes">Notes</label><textarea id="new-customer-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
         <button className="btn gold" type="submit" disabled={busy}>
           {recordingId ? "Save customer and link recording" : "Save customer"}
         </button>

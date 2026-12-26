@@ -749,7 +749,9 @@ table.data td.part input { min-width: 110px; }
   min-height: 52px;
 }
 
-.customer-pick span { color: var(--muted); }
+.customer-pick span { color: var(--muted); text-align: right; }
+
+.add-customer-pick strong { white-space: nowrap; }
 
 .customer-pick.selected {
   border-color: var(--gold);
