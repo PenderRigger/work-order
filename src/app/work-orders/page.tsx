@@ -1,0 +1,103 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { StatusBadge } from "@/components/StatusBadge";
+import { api } from "@/lib/client";
+import type { Status } from "@/lib/types";
+
+type Job = {
+  id: number;
+  wo_number: string;
+  title: string;
+  customer_name: string;
+  boat_name: string | null;
+  boat_location: string | null;
+  location: string | null;
+  scheduled_date: string | null;
+  status_id: number;
+  status_name: string;
+  status_color: string;
+};
+
+export default function WorkOrdersPage() {
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [statuses, setStatuses] = useState<Status[]>([]);
+  const [statusId, setStatusId] = useState("");
+  const [q, setQ] = useState("");
+
+  async function load() {
+    const params = new URLSearchParams();
+    if (statusId) params.set("statusId", statusId);
+    if (q) params.set("q", q);
+    setJobs(await api<Job[]>(`/api/work-orders?${params.toString()}`));
+  }
+
+  useEffect(() => {
+    api<Status[]>("/api/statuses").then(setStatuses);
+    load();
+  }, []);
+
+  return (
+    <>
+      <div className="topbar">
+        <div>
+          <h2>Work Orders</h2>
+          <p className="muted">Dated jobs with status, boat, and field notes.</p>
+        </div>
+        <Link className="btn gold" href="/work-orders/new">New Work Order</Link>
+      </div>
+      <div className="card" style={{ marginBottom: 14 }}>
+        <div className="row">
+          <input
+            className="search"
+            placeholder="Search WO #, customer, boat, or scope"
+            value={q}
+            onChange={(e) => {
+              const value = e.target.value;
+              setQ(value);
+              const params = new URLSearchParams();
+              if (statusId) params.set("statusId", statusId);
+              if (value) params.set("q", value);
+              api<Job[]>(`/api/work-orders?${params.toString()}`).then(setJobs);
+            }}
+          />
+          <select value={statusId} onChange={(e) => setStatusId(e.target.value)} style={{ minHeight: 44, borderRadius: 12, padding: "0 10px" }}>
+            <option value="">All statuses</option>
+            {statuses.map((status) => (
+              <option key={status.id} value={status.id}>{status.name}</option>
+            ))}
+          </select>
+          <button className="btn" type="button" onClick={load}>Filter</button>
+        </div>
+      </div>
+      <div className="card table-wrap">
+        <table className="data">
+          <thead>
+            <tr>
+              <th>WO #</th>
+              <th>Job</th>
+              <th>Customer / Boat</th>
+              <th>Scheduled</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {jobs.map((job) => (
+              <tr key={job.id}>
+                <td><Link href={`/work-orders/${job.id}`}><strong>{job.wo_number}</strong></Link></td>
+                <td>{job.title}</td>
+                <td>
+                  {job.customer_name}
+                  <div className="muted">{job.boat_name || "No boat"}{(job.location || job.boat_location) ? ` · ${job.location || job.boat_location}` : ""}</div>
+                </td>
+                <td>{job.scheduled_date || "—"}</td>
+                <td><StatusBadge name={job.status_name} color={job.status_color} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
