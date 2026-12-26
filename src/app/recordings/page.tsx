@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AssignRecordingModal } from "@/components/AssignRecordingModal";
 import { BotImportSetup } from "@/components/BotImportSetup";
 import { RecordingCard } from "@/components/RecordingCard";
@@ -20,14 +20,18 @@ export default function RecordingsPage() {
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ title: "", transcript: "", summary: "" });
   const [file, setFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState("");
+  const tabRequest = useRef(0);
 
   async function load(nextTab = tab) {
+    const requestId = ++tabRequest.current;
     const inbox = await api<{ recordings: RecordingDetail[]; recentCustomers: RecentCustomer[]; unassignedCount: number }>(
       "/api/recordings/inbox"
     );
+    const data = await api<{ recordings: RecordingDetail[] }>(`/api/recordings?status=${nextTab}`);
+    if (requestId !== tabRequest.current) return inbox;
     setUnassigned(inbox.recordings);
     setRecentCustomers(inbox.recentCustomers);
-    const data = await api<{ recordings: RecordingDetail[] }>(`/api/recordings?status=${nextTab}`);
     setRecordings(data.recordings);
     return inbox;
   }
@@ -52,7 +56,9 @@ export default function RecordingsPage() {
 
   async function changeTab(next: Tab) {
     setTab(next);
+    const requestId = ++tabRequest.current;
     const data = await api<{ recordings: RecordingDetail[] }>(`/api/recordings?status=${next}`);
+    if (requestId !== tabRequest.current) return;
     setRecordings(data.recordings);
   }
 
@@ -71,7 +77,14 @@ export default function RecordingsPage() {
           <h2>Recordings & Transcriptions</h2>
           <p className="muted">Import calls, assign them to a customer, and archive handled notes.</p>
         </div>
-        <button className="btn gold" type="button" onClick={() => setUploadOpen(true)}>
+        <button
+          className="btn gold"
+          type="button"
+          onClick={() => {
+            setUploadError("");
+            setUploadOpen(true);
+          }}
+        >
           Upload Recording
         </button>
       </div>
@@ -130,6 +143,7 @@ export default function RecordingsPage() {
               e.preventDefault();
               setBusy(true);
               setError("");
+              setUploadError("");
               try {
                 const body = new FormData();
                 if (file) body.append("audio", file);
@@ -146,13 +160,14 @@ export default function RecordingsPage() {
                 notifyRecordingsChanged();
                 setAssigning(created);
               } catch (err) {
-                setError(err instanceof Error ? err.message : "Upload failed");
+                setUploadError(err instanceof Error ? err.message : "Upload failed");
               } finally {
                 setBusy(false);
               }
             }}
           >
             <h3>Upload recording</h3>
+            {uploadError ? <p className="login-error">{uploadError}</p> : null}
             <div className="field">
               <label>Audio file</label>
               <input type="file" accept="audio/*,.m4a,.mp3,.wav,.webm,.ogg,.aac" onChange={(e) => setFile(e.target.files?.[0] || null)} />

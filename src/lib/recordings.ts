@@ -62,23 +62,54 @@ function cleanText(value: string | null | undefined) {
   return text ? text : null;
 }
 
+const SAFE_AUDIO_MIME = new Set([
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/m4a",
+  "audio/x-m4a",
+  "audio/wav",
+  "audio/wave",
+  "audio/x-wav",
+  "audio/aac",
+  "audio/ogg",
+  "audio/webm",
+  "audio/flac",
+  "audio/x-caf",
+  "audio/3gpp",
+  "video/webm",
+  "video/mp4",
+  "application/ogg",
+]);
+
 export function isAllowedAudio(file: { name: string; type: string }) {
   const mime = (file.type || "").toLowerCase();
-  if (mime.startsWith("audio/")) return true;
-  if (mime === "video/webm" || mime === "video/mp4" || mime === "application/ogg") return true;
+  if (mime) return SAFE_AUDIO_MIME.has(mime);
   const ext = path.extname(file.name || "").toLowerCase();
   return AUDIO_EXT.has(ext);
 }
 
-export function saveRecordingAudio(file: File, bytes: Buffer) {
+export function safeAudioMime(mime: string | null | undefined, filename?: string | null) {
+  const value = (mime || "").toLowerCase();
+  if (SAFE_AUDIO_MIME.has(value)) return value;
+  return guessMime(filename || "");
+}
+
+export function saveRecordingAudio(file: { name: string; type: string }, bytes: Buffer) {
   ensureDataDirs();
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_") || "recording";
   const stored = `${randomUUID()}-${safeName}`;
   fs.writeFileSync(path.join(RECORDINGS_DIR, stored), bytes);
   return {
     audio_filename: stored,
-    audio_mime: file.type || guessMime(file.name),
+    audio_mime: safeAudioMime(file.type, file.name),
   };
+}
+
+export function deleteRecordingAudioFile(filename: string | null | undefined) {
+  if (!filename) return;
+  const filePath = recordingAudioPath(filename);
+  if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
 }
 
 function guessMime(name: string) {
@@ -90,6 +121,8 @@ function guessMime(name: string) {
   if (ext === ".webm") return "audio/webm";
   if (ext === ".aac") return "audio/aac";
   if (ext === ".flac") return "audio/flac";
+  if (ext === ".caf") return "audio/x-caf";
+  if (ext === ".3gp") return "audio/3gpp";
   return "application/octet-stream";
 }
 
@@ -183,7 +216,29 @@ export function createRecording(
   const externalId = cleanText(input.externalId);
   if (externalId) {
     const existing = findRecordingByExternalId(source, externalId);
-    if (existing) return { recording: existing, duplicate: true };
+    if (existing) {
+      if (audio?.audio_filename && !existing.audio_filename) {
+        getDb()
+          .prepare(
+            `UPDATE recordings
+             SET audio_filename = ?, audio_mime = ?,
+                 transcript = COALESCE(NULLIF(transcript, ''), ?),
+                 summary = COALESCE(NULLIF(summary, ''), ?),
+                 updated_at = ?
+             WHERE id = ?`
+          )
+          .run(
+            audio.audio_filename,
+            audio.audio_mime,
+            cleanText(input.transcript),
+            cleanText(input.summary),
+            nowISO(),
+            existing.id
+          );
+        return { recording: getRecording(existing.id)!, duplicate: true };
+      }
+      return { recording: existing, duplicate: true, unusedAudio: audio?.audio_filename || null };
+    }
   }
 
   const links = resolveLinks(optionalId(input.customerId), optionalId(input.workOrderId));
@@ -282,10 +337,7 @@ export function updateRecording(
 export function deleteRecording(id: number) {
   const current = getDb().prepare(`SELECT * FROM recordings WHERE id = ?`).get(id) as Recording | undefined;
   if (!current) return false;
-  if (current.audio_filename) {
-    const filePath = recordingAudioPath(current.audio_filename);
-    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-  }
+  deleteRecordingAudioFile(current.audio_filename);
   getDb().prepare(`DELETE FROM recordings WHERE id = ?`).run(id);
   return true;
 }

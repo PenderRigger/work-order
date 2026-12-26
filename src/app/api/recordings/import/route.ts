@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   }
   const payload = await readRecordingPayload(request);
   if (!payload.ok) return payload.error;
-  const created = createFromPayload(payload.input, payload.audio, payload.hasFile, "bot");
+  const created = createFromPayload(payload.input, payload.pendingAudio, payload.hasFile, "bot");
   if (!created.ok) return created.error;
   return json(
     {
