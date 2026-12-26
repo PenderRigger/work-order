@@ -29,6 +29,7 @@ export default function CustomerDetailPage() {
   const [customer, setCustomer] = useState<CustomerDetail | null>(null);
   const [boat, setBoat] = useState({ name: "", type: "", location: "", notes: "" });
   const [error, setError] = useState("");
+  const [linkSkipped, setLinkSkipped] = useState(false);
 
   async function load() {
     setCustomer(await api<CustomerDetail>(`/api/customers/${params.id}`));
@@ -36,6 +37,7 @@ export default function CustomerDetailPage() {
 
   useEffect(() => {
     load().catch((err) => setError(err.message));
+    setLinkSkipped(new URLSearchParams(window.location.search).get("recordingLink") === "skipped");
   }, [params.id]);
 
   if (error) return <p>{error}</p>;
@@ -55,6 +57,10 @@ export default function CustomerDetailPage() {
           <Link className="btn gold" href={`/work-orders/new?customerId=${customer.id}`}>New work order</Link>
         </div>
       </div>
+
+      {linkSkipped ? (
+        <p className="login-error">The customer was saved, but the recording could not be linked. Assign it from Recordings if it is still unassigned.</p>
+      ) : null}
 
       <div className="split">
         <div>

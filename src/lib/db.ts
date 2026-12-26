@@ -187,6 +187,12 @@ function createSchema(db: Database.Database) {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS customer_create_requests (
+      request_id TEXT PRIMARY KEY,
+      customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS recordings (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
@@ -229,6 +235,13 @@ function migrateSchema(db: Database.Database) {
   ensureColumn(db, "work_orders", "latitude", "REAL");
   ensureColumn(db, "work_orders", "longitude", "REAL");
   ensureColumn(db, "recordings", "action_items", "TEXT");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS customer_create_requests (
+      request_id TEXT PRIMARY KEY,
+      customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL
+    )
+  `);
   db.exec(`
     UPDATE work_orders
     SET location = (
