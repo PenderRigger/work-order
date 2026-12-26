@@ -27,7 +27,13 @@ export async function POST(request: Request) {
   if (recordingId !== null && (!Number.isInteger(recordingId) || recordingId <= 0)) {
     return badRequest("Invalid recording");
   }
-  if (recordingId && !getRecording(recordingId)) return badRequest("Recording not found");
+  if (recordingId) {
+    const recording = getRecording(recordingId);
+    if (!recording) return badRequest("Recording not found");
+    if (recording.status !== "unassigned" || recording.customer_id) {
+      return badRequest("Only an unassigned recording can be linked while creating a customer");
+    }
+  }
   const customer = createCustomer({ ...body, name: body.name });
   if (recordingId && customer) {
     assignRecording(recordingId, customer.id);

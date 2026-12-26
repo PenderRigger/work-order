@@ -48,6 +48,7 @@ export function AssignRecordingModal({
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<CustomerHit[]>([]);
   const [searched, setSearched] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const [selected, setSelected] = useState<RecentCustomer | CustomerHit | null>(
     recording.customer_id
       ? { id: recording.customer_id, name: recording.customer_name || "Customer", email: null, phone: null, boat_name: recording.boat_name }
@@ -63,6 +64,7 @@ export function AssignRecordingModal({
     if (!query.trim()) {
       setHits([]);
       setSearched(false);
+      setSearchError("");
       return;
     }
     let cancelled = false;
@@ -72,12 +74,14 @@ export function AssignRecordingModal({
           if (!cancelled) {
             setHits(rows);
             setSearched(true);
+            setSearchError("");
           }
         })
-        .catch(() => {
+        .catch((err) => {
           if (!cancelled) {
             setHits([]);
             setSearched(true);
+            setSearchError(err instanceof Error ? err.message : "Could not search customers");
           }
         });
     }, 160);
@@ -245,6 +249,7 @@ export function AssignRecordingModal({
                   setQuery("");
                   setHits([]);
                   setSearched(false);
+                  setSearchError("");
                 }}
               >
                 <strong>{customer.name}</strong>
@@ -257,7 +262,16 @@ export function AssignRecordingModal({
             </button>
           </div>
         ) : null}
-        {query.trim() && searched && hits.length === 0 ? (
+        {query.trim() && searched && searchError ? (
+          <div className="customer-pick-list">
+            <p className="login-error">{searchError}. You can still add a new customer.</p>
+            <button className="customer-pick add-customer-pick" type="button" onClick={goToNewCustomer}>
+              <strong>Add New Customer</strong>
+              <span>Create “{query.trim()}” and link this recording</span>
+            </button>
+          </div>
+        ) : null}
+        {query.trim() && searched && !searchError && hits.length === 0 ? (
           <div className="customer-pick-list">
             <p className="muted">No matching customers for “{query.trim()}”.</p>
             <button className="customer-pick add-customer-pick" type="button" onClick={goToNewCustomer}>
