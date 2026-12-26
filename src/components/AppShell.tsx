@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 const NAV = [
   { href: "/", label: "Dashboard" },
@@ -14,12 +15,29 @@ const NAV = [
   { href: "/settings", label: "Settings" },
 ];
 
+async function signOut() {
+  await fetch("/api/auth/logout", { method: "POST" });
+  window.location.href = "/login";
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [signingOut, setSigningOut] = useState(false);
   const isPrint = pathname.includes("/print");
-  if (isPrint) return <>{children}</>;
+  const isLogin = pathname === "/login";
+  if (isPrint || isLogin) return <>{children}</>;
 
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+
+  async function onSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+    } catch {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <div className="app-shell">
@@ -38,7 +56,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
+        <button className="btn ghost sidebar-signout" type="button" onClick={onSignOut} disabled={signingOut}>
+          {signingOut ? "Signing out…" : "Sign Out"}
+        </button>
       </aside>
+      <div className="mobile-topbar no-print">
+        <div className="brand">
+          <div className="brand-mark">PS</div>
+          <div>
+            <h1>Penders Jobs</h1>
+            <p>Field access</p>
+          </div>
+        </div>
+        <button className="btn ghost small" type="button" onClick={onSignOut} disabled={signingOut}>
+          {signingOut ? "Signing out…" : "Sign Out"}
+        </button>
+      </div>
       <main className="main">{children}</main>
       <nav className="bottom-nav no-print">
         {NAV.map((item) => (

@@ -8,6 +8,11 @@ export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   });
   const contentType = response.headers.get("content-type") || "";
   const data = contentType.includes("application/json") ? await response.json() : await response.text();
+  if (response.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/login") {
+    const next = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+    window.location.href = `/login?next=${next}`;
+    throw new Error("Sign in required");
+  }
   if (!response.ok) {
     const message = typeof data === "object" && data && "error" in data ? String(data.error) : "Request failed";
     throw new Error(message);
