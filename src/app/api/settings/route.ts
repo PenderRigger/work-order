@@ -24,8 +24,10 @@ const ALLOWED = [
 
 export async function GET() {
   const settings = getSettings();
+  const safe = { ...settings };
+  delete safe.bot_import_token;
   return json({
-    ...settings,
+    ...safe,
     google_client_secret: settings.google_client_secret ? "********" : "",
     google_connected: Boolean(settings.google_refresh_token),
   });

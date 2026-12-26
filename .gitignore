@@ -49,4 +49,6 @@ next-env.d.ts
 /data/tmp/**
 !/data/.gitkeep
 !/data/uploads/.gitkeep
+!/data/uploads/recordings/
+!/data/uploads/recordings/.gitkeep
 !/data/tmp/.gitkeep

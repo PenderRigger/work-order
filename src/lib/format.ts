@@ -16,6 +16,19 @@ export function nowISO() {
   return new Date().toISOString();
 }
 
+export function formatWhen(value: string | null | undefined) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function slugify(value: string) {
   return value
     .toLowerCase()

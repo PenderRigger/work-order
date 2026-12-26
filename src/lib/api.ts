@@ -12,6 +12,10 @@ export function notFound(message = "Not found") {
   return json({ error: message }, 404);
 }
 
+export function unauthorized(message = "Unauthorized") {
+  return json({ error: message }, 401);
+}
+
 export async function readJson<T>(request: Request) {
   return (await request.json()) as T;
 }

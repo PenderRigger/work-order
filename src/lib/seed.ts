@@ -29,6 +29,11 @@ export function clearSampleData(db: Database.Database) {
     db.prepare(
       `DELETE FROM labor_entries WHERE work_order_id IN (SELECT id FROM work_orders WHERE customer_id IN (${placeholders}))`
     ).run(...ids);
+    db.prepare(
+      `UPDATE recordings SET customer_id = NULL, work_order_id = NULL,
+              status = CASE WHEN status = 'archived' THEN 'archived' ELSE 'unassigned' END
+       WHERE customer_id IN (${placeholders})`
+    ).run(...ids);
     db.prepare(`DELETE FROM work_orders WHERE customer_id IN (${placeholders})`).run(...ids);
     db.prepare(`DELETE FROM boats WHERE customer_id IN (${placeholders})`).run(...ids);
     db.prepare(`DELETE FROM customers WHERE id IN (${placeholders})`).run(...ids);

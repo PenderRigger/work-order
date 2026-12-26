@@ -10,6 +10,12 @@ import {
   verifySessionToken,
 } from "@/lib/session";
 
+function botImportToken(request: NextRequest) {
+  const header = request.headers.get("authorization") || "";
+  if (header.toLowerCase().startsWith("bearer ")) return header.slice(7).trim();
+  return (request.headers.get("x-bot-api-key") || "").trim();
+}
+
 const globalAuth = globalThis as typeof globalThis & { __pssAuthBypassWarned?: boolean };
 
 function warnDevBypass() {
@@ -67,6 +73,10 @@ export async function middleware(request: NextRequest) {
   const authenticated = Boolean(secret && (await verifySessionToken(token, secret)));
 
   if (authenticated) {
+    return NextResponse.next();
+  }
+
+  if (pathname === "/api/recordings/import" && botImportToken(request)) {
     return NextResponse.next();
   }
 
