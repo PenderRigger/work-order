@@ -1,15 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RecordingAudio } from "@/components/RecordingAudio";
 import { parseStoredActionItems } from "@/lib/action-items";
 import { api, notifyRecordingsChanged } from "@/lib/client";
 import { formatWhen } from "@/lib/format";
-import type { RecordingDetail } from "@/lib/types";
+import type { Customer, RecordingDetail } from "@/lib/types";
 
 function canLinkRecording(recording: RecordingDetail | null) {
   return Boolean(recording && recording.status === "unassigned" && !recording.customer_id);
+}
+
+function recordingStorageKey(recordingId: number) {
+  return `new-customer-recording-${recordingId}`;
 }
 
 export default function NewCustomerPage() {
@@ -29,6 +33,7 @@ export default function NewCustomerPage() {
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [recordingLoadFailed, setRecordingLoadFailed] = useState(false);
+  const pageLoadedAt = useRef(Date.now());
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -37,6 +42,8 @@ export default function NewCustomerPage() {
     if (name) setForm((current) => ({ ...current, name }));
     if (Number.isInteger(id) && id > 0) {
       setRecordingId(id);
+      const stored = Number(window.sessionStorage.getItem(recordingStorageKey(id)) || "");
+      if (Number.isInteger(stored) && stored > 0) setCreatedCustomerId(stored);
       api<RecordingDetail>(`/api/recordings/${id}`)
         .then(setRecording)
         .catch(() => {
@@ -53,6 +60,38 @@ export default function NewCustomerPage() {
   const preview = useMemo(() => recording?.summary || recording?.transcript || "", [recording]);
   const actionItems = useMemo(() => parseStoredActionItems(recording?.action_items), [recording]);
   const linkRecording = canLinkRecording(recording);
+
+  async function loadRecording(id: number) {
+    try {
+      return await api<RecordingDetail>(`/api/recordings/${id}`);
+    } catch {
+      return null;
+    }
+  }
+
+  async function recoverCreatedCustomer(id: number, expectedName: string) {
+    const latest = await loadRecording(id);
+    if (latest) setRecording(latest);
+    if (!latest?.customer_id) return null;
+    try {
+      const customer = await api<Customer>(`/api/customers/${latest.customer_id}`);
+      const createdAt = Date.parse(customer.created_at);
+      const sameName = customer.name.trim().toLowerCase() === expectedName.trim().toLowerCase();
+      if (sameName && Number.isFinite(createdAt) && createdAt >= pageLoadedAt.current - 5000) {
+        return customer.id;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  function rememberCustomer(id: number, linkedRecordingId: number | null) {
+    setCreatedCustomerId(id);
+    if (linkedRecordingId) {
+      window.sessionStorage.setItem(recordingStorageKey(linkedRecordingId), String(id));
+    }
+  }
 
   return (
     <>
@@ -114,19 +153,58 @@ export default function NewCustomerPage() {
           let customerId = createdCustomerId;
           try {
             if (!customerId) {
-              const created = await api<{ id: number }>("/api/customers", {
-                method: "POST",
-                body: JSON.stringify({
-                  name: form.name,
-                  email: form.email,
-                  phone: form.phone,
-                  notes: form.notes,
-                  recordingId: linkRecording ? recordingId || undefined : undefined,
-                }),
-              });
-              customerId = created.id;
-              setCreatedCustomerId(customerId);
-              if (linkRecording) notifyRecordingsChanged();
+              let latest = recording;
+              let shouldLink = linkRecording;
+              if (recordingId) {
+                latest = await loadRecording(recordingId);
+                setRecording(latest);
+                shouldLink = canLinkRecording(latest);
+                if (!shouldLink) {
+                  const recovered = await recoverCreatedCustomer(recordingId, form.name);
+                  if (recovered) customerId = recovered;
+                }
+              }
+              if (!customerId) {
+                try {
+                  const created = await api<{ id: number }>("/api/customers", {
+                    method: "POST",
+                    body: JSON.stringify({
+                      name: form.name,
+                      email: form.email,
+                      phone: form.phone,
+                      notes: form.notes,
+                      recordingId: shouldLink ? recordingId || undefined : undefined,
+                    }),
+                  });
+                  customerId = created.id;
+                  if (shouldLink) notifyRecordingsChanged();
+                } catch (err) {
+                  if (shouldLink && recordingId) {
+                    const recovered = await recoverCreatedCustomer(recordingId, form.name);
+                    if (recovered) {
+                      customerId = recovered;
+                      notifyRecordingsChanged();
+                    } else {
+                      const created = await api<{ id: number }>("/api/customers", {
+                        method: "POST",
+                        body: JSON.stringify({
+                          name: form.name,
+                          email: form.email,
+                          phone: form.phone,
+                          notes: form.notes,
+                        }),
+                      });
+                      customerId = created.id;
+                      setError(
+                        `${err instanceof Error ? err.message : "The recording could not be linked"}. The customer was saved without that recording.`
+                      );
+                    }
+                  } else {
+                    throw err;
+                  }
+                }
+              }
+              rememberCustomer(customerId, recordingId);
             }
             if (form.boat_name.trim()) {
               await api(`/api/customers/${customerId}/boats`, {
