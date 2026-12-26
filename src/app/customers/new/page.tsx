@@ -138,6 +138,21 @@ export default function NewCustomerPage() {
     return api<RecordingDetail>(`/api/recordings/${id}`);
   }
 
+  async function recordingLinkedToCustomer(id: number, customerId: number) {
+    try {
+      const latest = await loadRecording(id);
+      setRecording(latest);
+      return latest.customer_id === customerId;
+    } catch {
+      try {
+        const data = await api<{ recordings: { id: number }[] }>(`/api/recordings?customerId=${customerId}`);
+        return data.recordings.some((row) => row.id === id);
+      } catch {
+        return false;
+      }
+    }
+  }
+
   async function createCustomerRecord(linkId: number | null) {
     return api<{ id: number }>("/api/customers", {
       method: "POST",
@@ -236,22 +251,25 @@ export default function NewCustomerPage() {
                 else if (recordingId) nextSkippedLink = true;
               } catch (err) {
                 if (!shouldLink || !recordingId) throw err;
-                let latest: RecordingDetail | null = null;
-                let reloadFailed = false;
                 try {
-                  latest = await loadRecording(recordingId);
-                  setRecording(latest);
-                } catch {
-                  reloadFailed = true;
-                }
-                if (!reloadFailed && canLinkRecording(latest)) throw err;
-                const created = await createCustomerRecord(null);
-                customerId = created.id;
-                if (latest?.customer_id === customerId) {
+                  const created = await createCustomerRecord(recordingId);
+                  customerId = created.id;
                   nextSkippedLink = false;
                   notifyRecordingsChanged();
-                } else {
-                  nextSkippedLink = true;
+                } catch (retryErr) {
+                  let latest: RecordingDetail | null = null;
+                  try {
+                    latest = await loadRecording(recordingId);
+                    setRecording(latest);
+                  } catch {
+                    latest = null;
+                  }
+                  if (canLinkRecording(latest)) throw retryErr;
+                  const created = await createCustomerRecord(null);
+                  customerId = created.id;
+                  const linked = await recordingLinkedToCustomer(recordingId, customerId);
+                  nextSkippedLink = !linked;
+                  if (linked) notifyRecordingsChanged();
                 }
               }
               setCreatedCustomerId(customerId);
