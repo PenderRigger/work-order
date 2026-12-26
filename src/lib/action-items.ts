@@ -15,8 +15,8 @@ function itemText(value: unknown): string | null {
 
 function splitPlainText(value: string) {
   return value
-    .split(/\r?\n|;/)
-    .map((part) => part.replace(/^\s*(?:[-*]|\d+[.)])\s*/, "").trim())
+    .split(/\r?\n/)
+    .map((part) => part.replace(/^\s*(?:[-*]|\d+[.)])\s+/, "").trim())
     .filter(Boolean);
 }
 

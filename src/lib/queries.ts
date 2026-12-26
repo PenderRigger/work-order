@@ -67,6 +67,23 @@ export function getCustomer(id: number) {
   return { ...customer, boats, work_orders: workOrders, files };
 }
 
+export function getCustomerIdByCreateRequest(requestId: string) {
+  const row = getDb()
+    .prepare(`SELECT customer_id FROM customer_create_requests WHERE request_id = ?`)
+    .get(requestId) as { customer_id: number } | undefined;
+  return row?.customer_id ?? null;
+}
+
+export function rememberCustomerCreateRequest(requestId: string, customerId: number) {
+  getDb()
+    .prepare(
+      `INSERT INTO customer_create_requests (request_id, customer_id, created_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(request_id) DO NOTHING`
+    )
+    .run(requestId, customerId, nowISO());
+}
+
 export function createCustomer(input: { name: string; email?: string; phone?: string; notes?: string }) {
   const ts = nowISO();
   const result = getDb()
