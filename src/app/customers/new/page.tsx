@@ -247,15 +247,21 @@ export default function NewCustomerPage() {
               try {
                 const created = await createCustomerRecord(shouldLink ? recordingId : null);
                 customerId = created.id;
-                if (shouldLink) notifyRecordingsChanged();
-                else if (recordingId) nextSkippedLink = true;
+                if (shouldLink && recordingId) {
+                  const linked = await recordingLinkedToCustomer(recordingId, customerId);
+                  nextSkippedLink = !linked;
+                  if (linked) notifyRecordingsChanged();
+                } else if (recordingId) {
+                  nextSkippedLink = true;
+                }
               } catch (err) {
                 if (!shouldLink || !recordingId) throw err;
                 try {
                   const created = await createCustomerRecord(recordingId);
                   customerId = created.id;
-                  nextSkippedLink = false;
-                  notifyRecordingsChanged();
+                  const linked = await recordingLinkedToCustomer(recordingId, customerId);
+                  nextSkippedLink = !linked;
+                  if (linked) notifyRecordingsChanged();
                 } catch (retryErr) {
                   let latest: RecordingDetail | null = null;
                   try {

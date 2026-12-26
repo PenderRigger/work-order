@@ -50,7 +50,15 @@ export async function POST(request: Request) {
         const existingId = getCustomerIdByCreateRequest(requestId);
         if (existingId) {
           const existing = getCustomer(existingId);
-          if (existing) return existing;
+          if (existing) {
+            if (recordingId) {
+              const recording = getRecording(recordingId);
+              if (recording && recording.status === "unassigned" && !recording.customer_id) {
+                assignRecording(recordingId, existing.id);
+              }
+            }
+            return existing;
+          }
         }
       }
       if (recordingId) {
