@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FilePanel } from "@/components/FilePanel";
+import { RecordingsPanel } from "@/components/RecordingsPanel";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api } from "@/lib/client";
 import { digitsOnly } from "@/lib/format";
@@ -142,6 +143,9 @@ export default function CustomerDetailPage() {
                 </div>
               </Link>
             ))}
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <RecordingsPanel customerId={customer.id} />
           </div>
           <div style={{ marginTop: 14 }}>
             <FilePanel files={customer.files} customerId={customer.id} onChange={load} />

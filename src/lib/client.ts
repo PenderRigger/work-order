@@ -20,6 +20,12 @@ export async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export function notifyRecordingsChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("recordings-changed"));
+  }
+}
+
 export function mailtoEstimate(opts: {
   email?: string | null;
   woNumber: string;

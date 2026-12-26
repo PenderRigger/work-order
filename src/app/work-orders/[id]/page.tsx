@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { FilePanel } from "@/components/FilePanel";
 import { PartSearch } from "@/components/PartSearch";
+import { RecordingsPanel } from "@/components/RecordingsPanel";
 import { api, gmailCompose, mailtoEstimate } from "@/lib/client";
 import { digitsOnly, LINE_ITEM_STATES, money, todayISO } from "@/lib/format";
 import type { Boat, CatalogItem, Status, WorkOrderDetail } from "@/lib/types";
@@ -337,6 +338,9 @@ export default function WorkOrderDetailPage() {
                 <button className="btn gold" type="submit">Save customer & boat</button>
               </form>
             )}
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <RecordingsPanel customerId={job.customer.id} workOrderId={job.id} />
           </div>
           <div style={{ marginTop: 14 }}>
             <FilePanel files={job.files} customerId={job.customer.id} boatId={job.boat?.id} workOrderId={job.id} onChange={load} />

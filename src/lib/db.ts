@@ -35,6 +35,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   google_client_secret: "",
   google_refresh_token: "",
   google_calendar_id: "primary",
+  bot_import_token: "",
 };
 
 declare global {
@@ -185,6 +186,33 @@ function createSchema(db: Database.Database) {
       label TEXT,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS recordings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'manual',
+      external_id TEXT,
+      recorded_at TEXT,
+      duration_seconds REAL,
+      audio_filename TEXT,
+      audio_mime TEXT,
+      audio_url TEXT,
+      transcript TEXT,
+      summary TEXT,
+      status TEXT NOT NULL DEFAULT 'unassigned',
+      customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
+      work_order_id INTEGER REFERENCES work_orders(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      archived_at TEXT
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_recordings_status ON recordings(status);
+    CREATE INDEX IF NOT EXISTS idx_recordings_customer ON recordings(customer_id);
+    CREATE INDEX IF NOT EXISTS idx_recordings_wo ON recordings(work_order_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_recordings_source_external
+      ON recordings(source, external_id)
+      WHERE external_id IS NOT NULL AND TRIM(external_id) != '';
   `);
 }
 
@@ -236,6 +264,16 @@ function seedDefaults(db: Database.Database) {
     db.prepare(`UPDATE settings SET value = ? WHERE key = 'calendar_token'`).run(
       randomBytes(16).toString("hex")
     );
+  }
+
+  const botToken = db.prepare(`SELECT value FROM settings WHERE key = 'bot_import_token'`).get() as
+    | { value: string }
+    | undefined;
+  if (!botToken?.value) {
+    db.prepare(
+      `INSERT INTO settings (key, value) VALUES ('bot_import_token', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    ).run(randomBytes(24).toString("hex"));
   }
 
   db.prepare(`INSERT OR IGNORE INTO counters (name, value) VALUES ('work_order', 1000)`).run();

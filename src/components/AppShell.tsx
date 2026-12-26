@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const NAV = [
   { href: "/", label: "Dashboard" },
   { href: "/leads", label: "Leads" },
   { href: "/customers", label: "Customers" },
   { href: "/work-orders", label: "Work Orders" },
+  { href: "/recordings", label: "Recordings" },
   { href: "/catalog", label: "Parts" },
   { href: "/map", label: "Map" },
   { href: "/calendar", label: "Calendar" },
@@ -23,8 +24,33 @@ async function signOut() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [signingOut, setSigningOut] = useState(false);
+  const [unassignedCount, setUnassignedCount] = useState(0);
   const isPrint = pathname.includes("/print");
   const isLogin = pathname === "/login";
+
+  useEffect(() => {
+    if (isPrint || isLogin) return;
+    let cancelled = false;
+    async function loadCount() {
+      try {
+        const response = await fetch("/api/recordings/inbox");
+        if (!response.ok) return;
+        const data = (await response.json()) as { unassignedCount?: number };
+        if (!cancelled) setUnassignedCount(Number(data.unassignedCount || 0));
+      } catch {
+        /* keep the last known count */
+      }
+    }
+    loadCount();
+    const id = window.setInterval(loadCount, 15000);
+    window.addEventListener("recordings-changed", loadCount);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      window.removeEventListener("recordings-changed", loadCount);
+    };
+  }, [isPrint, isLogin, pathname]);
+
   if (isPrint || isLogin) return <>{children}</>;
 
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
@@ -52,7 +78,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav>
           {NAV.map((item) => (
             <Link key={item.href} href={item.href} className={`nav-link ${active(item.href) ? "active" : ""}`}>
-              {item.label}
+              <span>{item.label}</span>
+              {item.href === "/recordings" && unassignedCount > 0 ? (
+                <span className="nav-badge">{unassignedCount}</span>
+              ) : null}
             </Link>
           ))}
         </nav>
@@ -72,11 +101,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {signingOut ? "Signing out…" : "Sign Out"}
         </button>
       </div>
-      <main className="main">{children}</main>
+      <main className="main">
+        {unassignedCount > 0 && pathname !== "/recordings" ? (
+          <div className="recording-banner no-print">
+            <strong>
+              {unassignedCount} new recording{unassignedCount === 1 ? "" : "s"} need{unassignedCount === 1 ? "s" : ""} a customer
+            </strong>
+            <Link className="btn gold small" href="/recordings?assign=1">Assign now</Link>
+          </div>
+        ) : null}
+        {children}
+      </main>
       <nav className="bottom-nav no-print">
         {NAV.map((item) => (
           <Link key={item.href} href={item.href} className={active(item.href) ? "active" : ""}>
             {item.label}
+            {item.href === "/recordings" && unassignedCount > 0 ? ` (${unassignedCount})` : ""}
           </Link>
         ))}
       </nav>

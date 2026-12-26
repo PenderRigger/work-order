@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BotImportSetup } from "@/components/BotImportSetup";
 import { api } from "@/lib/client";
 import type { Status } from "@/lib/types";
 
@@ -102,6 +103,9 @@ export default function SettingsPage() {
               <input type="color" value={newStatus.color} onChange={(e) => setNewStatus({ ...newStatus, color: e.target.value })} />
               <button className="btn gold" type="submit">Add status</button>
             </form>
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <BotImportSetup />
           </div>
           <div className="card" style={{ marginTop: 14 }}>
             <h3>Session</h3>

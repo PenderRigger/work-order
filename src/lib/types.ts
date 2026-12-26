@@ -115,6 +115,45 @@ export type CatalogItem = {
   distributor?: string;
 };
 
+export type RecordingStatus = "unassigned" | "assigned" | "archived";
+
+export type Recording = {
+  id: number;
+  title: string;
+  source: string;
+  external_id: string | null;
+  recorded_at: string | null;
+  duration_seconds: number | null;
+  audio_filename: string | null;
+  audio_mime: string | null;
+  audio_url: string | null;
+  transcript: string | null;
+  summary: string | null;
+  status: RecordingStatus;
+  customer_id: number | null;
+  work_order_id: number | null;
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+};
+
+export type RecordingDetail = Recording & {
+  customer_name: string | null;
+  boat_name: string | null;
+  wo_number: string | null;
+  work_order_title: string | null;
+  has_audio: boolean;
+};
+
+export type RecentCustomer = {
+  id: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  boat_name: string | null;
+  last_active_at: string | null;
+};
+
 export type SettingsMap = Record<string, string>;
 
 export type WorkOrderTotals = {

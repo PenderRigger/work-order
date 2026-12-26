@@ -1,4 +1,5 @@
 import { getDb, getSetting, nextWorkOrderNumber, touchWorkOrder } from "./db";
+import { unlinkRecordingsForCustomer, unlinkRecordingsForWorkOrder } from "./recordings";
 import { nowISO, todayISO } from "./format";
 import { calculateTotals } from "./totals";
 import type {
@@ -28,7 +29,8 @@ export function listCustomers(search = "") {
       .prepare(
         `SELECT c.*,
           (SELECT COUNT(*) FROM boats b WHERE b.customer_id = c.id) as boat_count,
-          (SELECT COUNT(*) FROM work_orders w WHERE w.customer_id = c.id) as work_order_count
+          (SELECT COUNT(*) FROM work_orders w WHERE w.customer_id = c.id) as work_order_count,
+          (SELECT b.name FROM boats b WHERE b.customer_id = c.id ORDER BY b.id LIMIT 1) as boat_name
          FROM customers c
          ORDER BY c.name`
       )
@@ -38,7 +40,8 @@ export function listCustomers(search = "") {
     .prepare(
       `SELECT c.*,
         (SELECT COUNT(*) FROM boats b WHERE b.customer_id = c.id) as boat_count,
-        (SELECT COUNT(*) FROM work_orders w WHERE w.customer_id = c.id) as work_order_count
+        (SELECT COUNT(*) FROM work_orders w WHERE w.customer_id = c.id) as work_order_count,
+        (SELECT b.name FROM boats b WHERE b.customer_id = c.id ORDER BY b.id LIMIT 1) as boat_name
        FROM customers c
        WHERE c.name LIKE ? OR IFNULL(c.email,'') LIKE ? OR IFNULL(c.phone,'') LIKE ?
           OR EXISTS (
@@ -102,6 +105,7 @@ export function deleteCustomer(id: number) {
     db.prepare(`DELETE FROM files WHERE customer_id = ? OR boat_id IN (SELECT id FROM boats WHERE customer_id = ?) OR work_order_id IN (SELECT id FROM work_orders WHERE customer_id = ?)`).run(id, id, id);
     db.prepare(`DELETE FROM line_items WHERE work_order_id IN (SELECT id FROM work_orders WHERE customer_id = ?)`).run(id);
     db.prepare(`DELETE FROM labor_entries WHERE work_order_id IN (SELECT id FROM work_orders WHERE customer_id = ?)`).run(id);
+    unlinkRecordingsForCustomer(id);
     db.prepare(`DELETE FROM work_orders WHERE customer_id = ?`).run(id);
     db.prepare(`DELETE FROM boats WHERE customer_id = ?`).run(id);
     db.prepare(`DELETE FROM customers WHERE id = ?`).run(id);
@@ -372,6 +376,7 @@ export function deleteWorkOrder(id: number) {
   db.prepare(`DELETE FROM files WHERE work_order_id = ?`).run(id);
   db.prepare(`DELETE FROM line_items WHERE work_order_id = ?`).run(id);
   db.prepare(`DELETE FROM labor_entries WHERE work_order_id = ?`).run(id);
+  unlinkRecordingsForWorkOrder(id);
   db.prepare(`DELETE FROM work_orders WHERE id = ?`).run(id);
 }
 

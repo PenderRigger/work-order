@@ -13,6 +13,7 @@ This repository is source code only. Live customer records, the SQLite database,
 - Distributor price-list import from `.xlsx`, `.xls`, and `.csv`
 - Google / Apple calendar subscription feed and one-click calendar actions
 - Excel export for offline data management
+- Recordings and transcriptions with bot import, customer assignment, and archive
 
 ## Requirements
 
@@ -54,6 +55,7 @@ Persistent data is stored in `./data`:
 
 - `data/penders.db` — customers, boats, work orders, parts, settings
 - `data/uploads/` — job photos, documents, and uploaded price lists
+- `data/uploads/recordings/` — imported call audio
 - `data/tmp/` — temporary import files
 
 You can point the app at another folder with the `DATA_DIR` environment variable. Do not commit `data/penders.db`, `data/uploads`, `.env` files, or Google client secrets.
@@ -104,6 +106,16 @@ openssl rand -hex 32
 Unauthenticated page requests redirect to `/login`. Unauthenticated `/api/*` requests return `401`. After sign-in, the app sets an `HttpOnly`, `SameSite=Lax` cookie (`Secure` on HTTPS / production). Use **Sign Out** in the sidebar, the mobile header, or Settings.
 
 `/api/health` stays public and returns `{ "ok": true }` for host health checks. The calendar subscription feed stays on its own token and does not need the browser login cookie.
+
+## Recordings and bot import
+
+Jake can upload audio or paste a transcript from **Recordings**. A bot can import the same records without a browser login:
+
+`POST /api/recordings/import`
+
+Send `Authorization: Bearer TOKEN` or `X-Bot-Api-Key: TOKEN`. The token is generated on first run and shown in Settings and on the Recordings page. You can also set `BOT_IMPORT_TOKEN` in the environment. JSON and `multipart/form-data` uploads are both accepted. Imports without a `customerId` stay **unassigned** until Jake links them to a customer or work order.
+
+Assigned recordings appear on the customer and work order pages. Handled recordings can be moved to Archive and restored later.
 
 ## Deploy
 
