@@ -52,12 +52,20 @@ export function AssignRecordingModal({
       setHits([]);
       return;
     }
+    let cancelled = false;
     const handle = window.setTimeout(() => {
       api<CustomerHit[]>(`/api/customers?q=${encodeURIComponent(query.trim())}`)
-        .then(setHits)
-        .catch(() => setHits([]));
+        .then((rows) => {
+          if (!cancelled) setHits(rows);
+        })
+        .catch(() => {
+          if (!cancelled) setHits([]);
+        });
     }, 160);
-    return () => window.clearTimeout(handle);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
   }, [query]);
 
   useEffect(() => {
@@ -65,9 +73,17 @@ export function AssignRecordingModal({
       setJobs([]);
       return;
     }
+    let cancelled = false;
     api<WorkOrderHit[]>(`/api/work-orders?customerId=${selected.id}`)
-      .then(setJobs)
-      .catch(() => setJobs([]));
+      .then((rows) => {
+        if (!cancelled) setJobs(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setJobs([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selected]);
 
   const preview = useMemo(() => recording.summary || recording.transcript || "", [recording]);

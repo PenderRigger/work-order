@@ -1,20 +1,40 @@
 import fs from "fs";
+import { Readable } from "stream";
 import { NextResponse } from "next/server";
 import { badRequest, notFound, parseId } from "@/lib/api";
-import { getRecording, recordingAudioPath } from "@/lib/recordings";
+import { getRecording, recordingAudioPath, safeAudioMime } from "@/lib/recordings";
 
 export const runtime = "nodejs";
 
 function parseRange(header: string | null, size: number) {
   if (!header) return null;
   const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-  if (!match) return null;
-  const start = match[1] ? Number(match[1]) : 0;
-  const end = match[2] ? Number(match[2]) : size - 1;
-  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end >= size || start > end) {
+  if (!match || (!match[1] && !match[2]) || size <= 0) return { invalid: true as const };
+
+  if (!match[1] && match[2]) {
+    const suffix = Number(match[2]);
+    if (!Number.isFinite(suffix) || suffix <= 0) return { invalid: true as const };
+    const start = Math.max(size - suffix, 0);
+    return { start, end: size - 1 };
+  }
+
+  const start = Number(match[1]);
+  let end = match[2] ? Number(match[2]) : size - 1;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= size) {
     return { invalid: true as const };
   }
+  if (end >= size) end = size - 1;
+  if (start > end) return { invalid: true as const };
   return { start, end };
+}
+
+function fileStream(filePath: string, start?: number, end?: number) {
+  const nodeStream = createRangeStream(filePath, start, end);
+  return Readable.toWeb(nodeStream) as ReadableStream;
+}
+
+function createRangeStream(filePath: string, start?: number, end?: number) {
+  return fs.createReadStream(filePath, start == null ? undefined : { start, end });
 }
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -28,8 +48,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   const stat = fs.statSync(filePath);
   const size = stat.size;
-  const mime = recording.audio_mime || "audio/mpeg";
+  const mime = safeAudioMime(recording.audio_mime, recording.audio_filename);
   const range = parseRange(request.headers.get("range"), size);
+  const common = {
+    "Content-Type": mime,
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "private, max-age=0, must-revalidate",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Disposition": "inline",
+  };
 
   if (range && "invalid" in range) {
     return new NextResponse(null, {
@@ -42,26 +69,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
 
   if (range) {
-    const chunk = fs.readFileSync(filePath).subarray(range.start, range.end + 1);
-    return new NextResponse(chunk, {
+    return new NextResponse(fileStream(filePath, range.start, range.end), {
       status: 206,
       headers: {
-        "Content-Type": mime,
-        "Content-Length": String(chunk.length),
+        ...common,
+        "Content-Length": String(range.end - range.start + 1),
         "Content-Range": `bytes ${range.start}-${range.end}/${size}`,
-        "Accept-Ranges": "bytes",
-        "Cache-Control": "private, max-age=0, must-revalidate",
       },
     });
   }
 
-  const data = fs.readFileSync(filePath);
-  return new NextResponse(data, {
+  return new NextResponse(fileStream(filePath), {
     headers: {
-      "Content-Type": mime,
+      ...common,
       "Content-Length": String(size),
-      "Accept-Ranges": "bytes",
-      "Cache-Control": "private, max-age=0, must-revalidate",
     },
   });
 }

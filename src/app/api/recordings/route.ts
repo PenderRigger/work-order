@@ -26,7 +26,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const payload = await readRecordingPayload(request);
   if (!payload.ok) return payload.error;
-  const created = createFromPayload(payload.input, payload.audio, payload.hasFile, "manual");
+  const created = createFromPayload(payload.input, payload.pendingAudio, payload.hasFile, "manual");
   if (!created.ok) return created.error;
   return json(created.recording, created.duplicate ? 200 : 201);
 }

@@ -2,12 +2,15 @@ import { badRequest } from "./api";
 import {
   RECORDING_MAX_BYTES,
   createRecording,
+  deleteRecordingAudioFile,
   isAllowedAudio,
   parseRecordingFields,
   recordingHasContent,
   saveRecordingAudio,
   type RecordingInput,
 } from "./recordings";
+
+type PendingAudio = { name: string; type: string; bytes: Buffer };
 
 export async function readRecordingPayload(request: Request) {
   const contentType = request.headers.get("content-type") || "";
@@ -23,28 +26,38 @@ export async function readRecordingPayload(request: Request) {
         return { ok: false as const, error: badRequest("Audio file is larger than 100 MB") };
       }
       const bytes = Buffer.from(await file.arrayBuffer());
-      return { ok: true as const, input, audio: saveRecordingAudio(file, bytes), hasFile: true };
+      return {
+        ok: true as const,
+        input,
+        pendingAudio: { name: file.name, type: file.type, bytes } satisfies PendingAudio,
+        hasFile: true,
+      };
     }
-    return { ok: true as const, input, audio: null, hasFile: false };
+    return { ok: true as const, input, pendingAudio: null, hasFile: false };
   }
 
   const body = (await request.json()) as Record<string, unknown>;
-  return { ok: true as const, input: parseRecordingFields(body), audio: null, hasFile: false };
+  return { ok: true as const, input: parseRecordingFields(body), pendingAudio: null, hasFile: false };
 }
 
 export function createFromPayload(
   input: RecordingInput,
-  audio: { audio_filename: string; audio_mime: string | null } | null,
+  pendingAudio: PendingAudio | null,
   hasFile: boolean,
   defaultSource: string
 ) {
   if (!recordingHasContent(input, hasFile)) {
     return { ok: false as const, error: badRequest("Provide an audio file, transcript, summary, or title") };
   }
+  const audio = pendingAudio ? saveRecordingAudio(pendingAudio, pendingAudio.bytes) : null;
   try {
     const result = createRecording({ ...input, source: input.source || defaultSource }, audio);
-    return { ok: true as const, ...result };
+    if (result.duplicate && result.unusedAudio) {
+      deleteRecordingAudioFile(result.unusedAudio);
+    }
+    return { ok: true as const, recording: result.recording, duplicate: result.duplicate };
   } catch (err) {
+    deleteRecordingAudioFile(audio?.audio_filename);
     return { ok: false as const, error: badRequest(err instanceof Error ? err.message : "Could not save recording") };
   }
 }
