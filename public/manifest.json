@@ -1,0 +1,9 @@
+{
+  "name": "Penders Sailing Solutions",
+  "short_name": "Penders Jobs",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0A1B2E",
+  "theme_color": "#0A1B2E",
+  "description": "Work orders, boats, labor, and parts for Penders Sailing Solutions."
+}
