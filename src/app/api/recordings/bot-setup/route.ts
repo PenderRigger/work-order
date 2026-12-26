@@ -17,12 +17,13 @@ function setupPayload(request: Request) {
       title: "Customer call",
       transcript: "Jake, the furling line is slipping again.",
       summary: "Follow up on furling line.",
+      actionItems: ["Inspect the furling line", "Call the customer with a repair estimate"],
       recordedAt: new Date().toISOString(),
       durationSeconds: 94,
       source: "pocket-ai",
       externalId: "pocket-123",
     },
-    exampleCurl: `curl -X POST ${endpoint} \\\n  -H "Authorization: Bearer ${token}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"title":"Customer call","transcript":"Furling line is slipping.","source":"bot","externalId":"rec-1"}'`,
+    exampleCurl: `curl -X POST ${endpoint} \\\n  -H "Authorization: Bearer ${token}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"title":"Customer call","transcript":"Furling line is slipping.","summary":"Follow up on furling line.","actionItems":["Inspect the furling line","Send a repair estimate"],"source":"bot","externalId":"rec-1"}'`,
   };
 }
 

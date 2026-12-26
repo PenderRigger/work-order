@@ -129,6 +129,7 @@ export type Recording = {
   audio_url: string | null;
   transcript: string | null;
   summary: string | null;
+  action_items: string | null;
   status: RecordingStatus;
   customer_id: number | null;
   work_order_id: number | null;

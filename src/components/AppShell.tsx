@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </button>
       </div>
       <main className="main">
-        {unassignedCount > 0 && pathname !== "/recordings" ? (
+        {unassignedCount > 0 && pathname !== "/recordings" && pathname !== "/customers/new" ? (
           <div className="recording-banner no-print">
             <strong>
               {unassignedCount} new recording{unassignedCount === 1 ? "" : "s"} need{unassignedCount === 1 ? "s" : ""} a customer

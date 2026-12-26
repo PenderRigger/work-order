@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { RecordingAudio } from "@/components/RecordingAudio";
+import { parseStoredActionItems } from "@/lib/action-items";
 import { api, notifyRecordingsChanged } from "@/lib/client";
 import { formatWhen } from "@/lib/format";
 import type { RecentCustomer, RecordingDetail } from "@/lib/types";
@@ -23,6 +25,14 @@ type WorkOrderHit = {
   status_name: string;
 };
 
+function newCustomerHref(recordingId: number, query: string) {
+  const params = new URLSearchParams();
+  params.set("recordingId", String(recordingId));
+  const name = query.trim();
+  if (name) params.set("name", name);
+  return `/customers/new?${params.toString()}`;
+}
+
 export function AssignRecordingModal({
   recording,
   recentCustomers,
@@ -34,8 +44,10 @@ export function AssignRecordingModal({
   onClose: () => void;
   onAssigned: () => void;
 }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<CustomerHit[]>([]);
+  const [searched, setSearched] = useState(false);
   const [selected, setSelected] = useState<RecentCustomer | CustomerHit | null>(
     recording.customer_id
       ? { id: recording.customer_id, name: recording.customer_name || "Customer", email: null, phone: null, boat_name: recording.boat_name }
@@ -50,16 +62,23 @@ export function AssignRecordingModal({
   useEffect(() => {
     if (!query.trim()) {
       setHits([]);
+      setSearched(false);
       return;
     }
     let cancelled = false;
     const handle = window.setTimeout(() => {
       api<CustomerHit[]>(`/api/customers?q=${encodeURIComponent(query.trim())}`)
         .then((rows) => {
-          if (!cancelled) setHits(rows);
+          if (!cancelled) {
+            setHits(rows);
+            setSearched(true);
+          }
         })
         .catch(() => {
-          if (!cancelled) setHits([]);
+          if (!cancelled) {
+            setHits([]);
+            setSearched(true);
+          }
         });
     }, 160);
     return () => {
@@ -87,6 +106,12 @@ export function AssignRecordingModal({
   }, [selected]);
 
   const preview = useMemo(() => recording.summary || recording.transcript || "", [recording]);
+  const actionItems = useMemo(() => parseStoredActionItems(recording.action_items), [recording.action_items]);
+  const addCustomerHref = newCustomerHref(recording.id, query);
+
+  function goToNewCustomer() {
+    router.push(addCustomerHref);
+  }
 
   async function linkCustomer() {
     if (!selected) {
@@ -153,6 +178,26 @@ export function AssignRecordingModal({
             ) : null}
           </div>
         ) : null}
+        {actionItems.length ? (
+          <div className="recording-preview">
+            <strong>Action items</strong>
+            <ul className="action-item-list">
+              {actionItems.map((item, index) => (
+                <li key={`${index}-${item}`}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        <div className="row assign-new-customer">
+          <div>
+            <h4 style={{ marginBottom: 4 }}>Customer</h4>
+            <p className="muted" style={{ margin: 0 }}>Pick a recent customer, search, or add a new one.</p>
+          </div>
+          <button className="btn gold small" type="button" onClick={goToNewCustomer}>
+            Add New Customer
+          </button>
+        </div>
 
         <h4>Recent customers</h4>
         <div className="customer-pick-list">
@@ -171,6 +216,10 @@ export function AssignRecordingModal({
               <span>{customer.boat_name || "No boat listed"}</span>
             </button>
           ))}
+          <button className="customer-pick add-customer-pick" type="button" onClick={goToNewCustomer}>
+            <strong>Add New Customer</strong>
+            <span>{query.trim() ? `Use “${query.trim()}”` : "Create a customer and link this recording"}</span>
+          </button>
         </div>
 
         <div className="field">
@@ -195,12 +244,26 @@ export function AssignRecordingModal({
                   setWorkOrderId("");
                   setQuery("");
                   setHits([]);
+                  setSearched(false);
                 }}
               >
                 <strong>{customer.name}</strong>
                 <span>{customer.boat_name || customer.email || customer.phone || "Customer"}</span>
               </button>
             ))}
+            <button className="customer-pick add-customer-pick" type="button" onClick={goToNewCustomer}>
+              <strong>Add New Customer</strong>
+              <span>{query.trim() ? `Create “${query.trim()}” and link this recording` : "Create a customer and link this recording"}</span>
+            </button>
+          </div>
+        ) : null}
+        {query.trim() && searched && hits.length === 0 ? (
+          <div className="customer-pick-list">
+            <p className="muted">No matching customers for “{query.trim()}”.</p>
+            <button className="customer-pick add-customer-pick" type="button" onClick={goToNewCustomer}>
+              <strong>Add New Customer</strong>
+              <span>Create “{query.trim()}” and link this recording</span>
+            </button>
           </div>
         ) : null}
 
@@ -217,13 +280,16 @@ export function AssignRecordingModal({
             </select>
           </div>
         ) : (
-          <p className="muted">Select a recent customer or search, then tap the matching name.</p>
+          <p className="muted">Select a recent customer, search, or add a new customer for this recording.</p>
         )}
 
         {error ? <p className="login-error">{error}</p> : null}
         <div className="row">
           <button className="btn gold" type="button" onClick={linkCustomer} disabled={busy || !selected}>
             Link to Customer
+          </button>
+          <button className="btn" type="button" onClick={goToNewCustomer}>
+            Add New Customer
           </button>
           <button className="btn ghost" type="button" onClick={archive} disabled={busy}>
             Archive

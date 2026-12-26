@@ -42,6 +42,7 @@ export default function CustomersPage() {
           <h2>Customers & Boats</h2>
           <p className="muted">Search by customer, phone, boat name, or marina.</p>
         </div>
+        <Link className="btn gold" href="/customers/new">New customer</Link>
       </div>
       <div className="split">
         <div className="card">

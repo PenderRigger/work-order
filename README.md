@@ -113,7 +113,9 @@ Jake can upload audio or paste a transcript from **Recordings**. A bot can impor
 
 `POST /api/recordings/import`
 
-Send `Authorization: Bearer TOKEN` or `X-Bot-Api-Key: TOKEN`. The token is generated on first run and shown in Settings and on the Recordings page. You can also set `BOT_IMPORT_TOKEN` in the environment. JSON and `multipart/form-data` uploads are both accepted. Imports without a `customerId` stay **unassigned** until Jake links them to a customer or work order.
+Send `Authorization: Bearer TOKEN` or `X-Bot-Api-Key: TOKEN`. The token is generated on first run and shown in Settings and on the Recordings page. You can also set `BOT_IMPORT_TOKEN` in the environment. JSON and `multipart/form-data` uploads are both accepted. Include `transcript`, `summary`, and `actionItems` (or `action_items`) when the bot has them. Imports without a `customerId` stay **unassigned** until Jake links them to a customer or work order.
+
+From the Assign Recording menu, Jake can pick an existing customer or choose **Add New Customer**. That opens the New Customer page with the recording attached, and saving the customer links the audio, transcript, summary, and action items.
 
 Assigned recordings appear on the customer and work order pages. Handled recordings can be moved to Archive and restored later.
 

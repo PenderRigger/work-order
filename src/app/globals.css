@@ -749,13 +749,42 @@ table.data td.part input { min-width: 110px; }
   min-height: 52px;
 }
 
-.customer-pick span { color: var(--muted); }
+.customer-pick span { color: var(--muted); text-align: right; }
+
+.add-customer-pick strong { white-space: nowrap; }
 
 .customer-pick.selected {
   border-color: var(--gold);
   box-shadow: inset 3px 0 0 var(--gold);
   background: #fffaf0;
 }
+
+.assign-new-customer {
+  justify-content: space-between;
+  align-items: center;
+  margin: 12px 0 4px;
+}
+
+.add-customer-pick {
+  border-style: dashed;
+  border-color: var(--gold);
+  background: #fffaf0;
+}
+
+.pending-recording-card {
+  margin-bottom: 16px;
+  border-color: #e0bc4a;
+  background: #fffdf6;
+}
+
+.action-item-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.action-item-list li { margin: 4px 0; }
+
+.recording-action-items { margin: 8px 0 10px; }
 
 @media (min-width: 901px) {
   .modal-backdrop { place-items: center; }
