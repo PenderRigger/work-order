@@ -28,6 +28,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+For local login, copy `.env.example` to `.env.local` and set `APP_PASSWORD` plus `SESSION_SECRET`. If `APP_PASSWORD` is unset, local development stays open and prints a console warning.
+
 Production:
 
 ```bash
@@ -35,6 +37,8 @@ npm install
 npm run build
 npm start
 ```
+
+Production requires `APP_PASSWORD` and `SESSION_SECRET`. If either is missing, the app fails closed: pages redirect to `/login`, which shows a setup notice, and `/api/*` returns `401`.
 
 The production server listens on port 3000 by default. To choose a port:
 
@@ -84,6 +88,23 @@ Start the app again with `npm start`. Confirm Wendy Lea, Raper Jim, and McClella
 
 The JSON dump is for reading and checking the backup. The app itself restores from `penders.db` and the `uploads` folder.
 
+## Login
+
+The public site is protected by a single shop password.
+
+- `APP_PASSWORD` — the password Jake types on `/login`
+- `SESSION_SECRET` — a long random string used to sign the 30-day session cookie
+
+Generate a secret with:
+
+```bash
+openssl rand -hex 32
+```
+
+Unauthenticated page requests redirect to `/login`. Unauthenticated `/api/*` requests return `401`. After sign-in, the app sets an `HttpOnly`, `SameSite=Lax` cookie (`Secure` on HTTPS / production). Use **Sign Out** in the sidebar, the mobile header, or Settings.
+
+`/api/health` stays public and returns `{ "ok": true }` for host health checks. The calendar subscription feed stays on its own token and does not need the browser login cookie.
+
 ## Deploy
 
 This app needs a Node server and a writable disk for `./data`. It is not a static site.
@@ -91,10 +112,29 @@ This app needs a Node server and a writable disk for `./data`. It is not a stati
 1. Copy the source onto the server. Do not copy `node_modules` or `.next`.
 2. Run `npm install` and `npm run build`.
 3. Restore the private data backup into `./data` as described above.
-4. Start with `npm start`, and keep that process running behind HTTPS.
-5. Back up `data/penders.db` and `data/uploads` regularly. Those files are the shop records.
+4. Set `APP_PASSWORD` and `SESSION_SECRET`.
+5. Start with `npm start`, and keep that process running behind HTTPS.
+6. Back up `data/penders.db` and `data/uploads` regularly. Those files are the shop records.
 
 If the host sets `PORT`, `next start` uses it. Set `DATA_DIR` if the database should live outside the app folder.
+
+### Railway or Render
+
+1. Create a Node web service from this repository.
+2. Build command: `npm install && npm run build`
+3. Start command: `npm start`
+4. Add environment variables:
+   - `APP_PASSWORD` — shop password
+   - `SESSION_SECRET` — output of `openssl rand -hex 32`
+   - `NODE_ENV=production`
+   - `DATA_DIR=/data` if the persistent volume is mounted at `/data`
+5. Attach a persistent volume for shop data:
+   - Railway: add a volume and mount it at `/data`, then set `DATA_DIR=/data`
+   - Render: add a disk mounted at `/data`, then set `DATA_DIR=/data`
+6. Restore the private backup onto that volume (`penders.db` and `uploads/`).
+7. Set the health check path to `/api/health`.
+
+Without the volume, deploys wipe `data/penders.db` and uploaded job files. Keep HTTPS on so the session cookie can use the `Secure` flag.
 
 ## Calendar feed
 
@@ -102,7 +142,7 @@ Subscribe Apple Calendar or Google Calendar to:
 
 `/api/calendar.ics?token=YOUR_TOKEN`
 
-The Calendar page shows the live URL and copy button. The token is stored in the database, so it comes back when the data backup is restored.
+The Calendar page shows the live URL and copy button. The token is stored in the database, so it comes back when the data backup is restored. Calendar apps fetch this feed without signing in to the web app.
 
 ## Sample data
 

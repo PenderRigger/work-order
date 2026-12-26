@@ -104,6 +104,20 @@ export default function SettingsPage() {
             </form>
           </div>
           <div className="card" style={{ marginTop: 14 }}>
+            <h3>Session</h3>
+            <p className="muted">Sign out of this phone or computer. You will need the shop password to get back in.</p>
+            <button
+              className="btn ghost"
+              type="button"
+              onClick={async () => {
+                await fetch("/api/auth/logout", { method: "POST" });
+                window.location.href = "/login";
+              }}
+            >
+              Sign Out
+            </button>
+          </div>
+          <div className="card" style={{ marginTop: 14 }}>
             <h3>Sample data</h3>
             <p className="muted">The shop starts with Wendy Lea, Mark Ellison, and Anne Calder so you can test the workflow immediately.</p>
             <div className="row">
