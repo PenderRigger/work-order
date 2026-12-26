@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { RecordingAudio } from "@/components/RecordingAudio";
+import { parseStoredActionItems } from "@/lib/action-items";
 import { api, notifyRecordingsChanged } from "@/lib/client";
 import { formatWhen } from "@/lib/format";
 import type { RecordingDetail } from "@/lib/types";
@@ -18,6 +19,7 @@ export function RecordingCard({
 }) {
   const [open, setOpen] = useState(false);
   const transcript = recording.transcript || "";
+  const actionItems = parseStoredActionItems(recording.action_items);
 
   return (
     <article className="card recording-card">
@@ -48,6 +50,16 @@ export function RecordingCard({
       </div>
       <RecordingAudio recording={recording} />
       {recording.summary ? <p>{recording.summary}</p> : null}
+      {actionItems.length ? (
+        <div className="recording-action-items">
+          <strong>Action items</strong>
+          <ul className="action-item-list">
+            {actionItems.map((item, index) => (
+              <li key={`${index}-${item}`}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {transcript ? (
         <div>
           <p className="recording-transcript">{open ? transcript : `${transcript.slice(0, 220)}${transcript.length > 220 ? "…" : ""}`}</p>

@@ -18,7 +18,7 @@ export default function RecordingsPage() {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ title: "", transcript: "", summary: "" });
+  const [form, setForm] = useState({ title: "", transcript: "", summary: "", actionItems: "" });
   const [file, setFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState("");
   const tabRequest = useRef(0);
@@ -150,10 +150,11 @@ export default function RecordingsPage() {
                 body.append("title", form.title);
                 body.append("transcript", form.transcript);
                 body.append("summary", form.summary);
+                body.append("actionItems", form.actionItems);
                 body.append("source", "manual");
                 const created = await api<RecordingDetail>("/api/recordings", { method: "POST", body });
                 setUploadOpen(false);
-                setForm({ title: "", transcript: "", summary: "" });
+                setForm({ title: "", transcript: "", summary: "", actionItems: "" });
                 setFile(null);
                 setTab("unassigned");
                 await load("unassigned");
@@ -183,6 +184,14 @@ export default function RecordingsPage() {
             <div className="field">
               <label>Transcript</label>
               <textarea value={form.transcript} onChange={(e) => setForm({ ...form, transcript: e.target.value })} />
+            </div>
+            <div className="field">
+              <label>Action items</label>
+              <textarea
+                value={form.actionItems}
+                onChange={(e) => setForm({ ...form, actionItems: e.target.value })}
+                placeholder="One action item per line"
+              />
             </div>
             <div className="row">
               <button className="btn gold" type="submit" disabled={busy}>Save and assign</button>

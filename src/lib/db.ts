@@ -199,6 +199,7 @@ function createSchema(db: Database.Database) {
       audio_url TEXT,
       transcript TEXT,
       summary TEXT,
+      action_items TEXT,
       status TEXT NOT NULL DEFAULT 'unassigned',
       customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
       work_order_id INTEGER REFERENCES work_orders(id) ON DELETE SET NULL,
@@ -227,6 +228,7 @@ function migrateSchema(db: Database.Database) {
   ensureColumn(db, "work_orders", "location", "TEXT");
   ensureColumn(db, "work_orders", "latitude", "REAL");
   ensureColumn(db, "work_orders", "longitude", "REAL");
+  ensureColumn(db, "recordings", "action_items", "TEXT");
   db.exec(`
     UPDATE work_orders
     SET location = (

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import fs from "fs";
 import path from "path";
+import { serializeActionItems } from "./action-items";
 import { getDb } from "./db";
 import { nowISO } from "./format";
 import { RECORDINGS_DIR, ensureDataDirs } from "./paths";
@@ -19,6 +20,7 @@ export type RecordingInput = {
   audioUrl?: string | null;
   transcript?: string | null;
   summary?: string | null;
+  actionItems?: unknown;
   customerId?: number | string | null;
   workOrderId?: number | string | null;
 };
@@ -41,6 +43,7 @@ function asDetail(row: RecordingDetail | undefined): RecordingDetail | null {
   if (!row) return null;
   return {
     ...row,
+    action_items: row.action_items ?? null,
     has_audio: Boolean(row.audio_filename || row.audio_url),
   };
 }
@@ -217,25 +220,39 @@ export function createRecording(
   if (externalId) {
     const existing = findRecordingByExternalId(source, externalId);
     if (existing) {
-      if (audio?.audio_filename && !existing.audio_filename) {
+      const incomingActionItems = serializeActionItems(input.actionItems);
+      const shouldAttachAudio = Boolean(audio?.audio_filename && !existing.audio_filename);
+      const shouldBackfill =
+        shouldAttachAudio ||
+        (!existing.transcript && cleanText(input.transcript)) ||
+        (!existing.summary && cleanText(input.summary)) ||
+        (!existing.action_items && incomingActionItems);
+      if (shouldBackfill) {
         getDb()
           .prepare(
             `UPDATE recordings
-             SET audio_filename = ?, audio_mime = ?,
+             SET audio_filename = COALESCE(audio_filename, ?),
+                 audio_mime = COALESCE(audio_mime, ?),
                  transcript = COALESCE(NULLIF(transcript, ''), ?),
                  summary = COALESCE(NULLIF(summary, ''), ?),
+                 action_items = COALESCE(NULLIF(action_items, ''), ?),
                  updated_at = ?
              WHERE id = ?`
           )
           .run(
-            audio.audio_filename,
-            audio.audio_mime,
+            shouldAttachAudio ? audio?.audio_filename || null : null,
+            shouldAttachAudio ? audio?.audio_mime || null : null,
             cleanText(input.transcript),
             cleanText(input.summary),
+            incomingActionItems,
             nowISO(),
             existing.id
           );
-        return { recording: getRecording(existing.id)!, duplicate: true };
+        return {
+          recording: getRecording(existing.id)!,
+          duplicate: true,
+          unusedAudio: shouldAttachAudio ? null : audio?.audio_filename || null,
+        };
       }
       return { recording: existing, duplicate: true, unusedAudio: audio?.audio_filename || null };
     }
@@ -252,8 +269,8 @@ export function createRecording(
     .prepare(
       `INSERT INTO recordings (
          title, source, external_id, recorded_at, duration_seconds, audio_filename, audio_mime, audio_url,
-         transcript, summary, status, customer_id, work_order_id, created_at, updated_at, archived_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
+         transcript, summary, action_items, status, customer_id, work_order_id, created_at, updated_at, archived_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`
     )
     .run(
       title,
@@ -266,6 +283,7 @@ export function createRecording(
       cleanText(input.audioUrl),
       cleanText(input.transcript),
       cleanText(input.summary),
+      serializeActionItems(input.actionItems),
       status,
       links.customerId,
       links.workOrderId,
@@ -316,17 +334,19 @@ export function updateRecording(
     title: string;
     transcript: string | null;
     summary: string | null;
+    action_items: unknown;
     recorded_at: string | null;
   }>
 ) {
   const current = getDb().prepare(`SELECT * FROM recordings WHERE id = ?`).get(id) as Recording | undefined;
   if (!current) return null;
   getDb()
-    .prepare(`UPDATE recordings SET title = ?, transcript = ?, summary = ?, recorded_at = ?, updated_at = ? WHERE id = ?`)
+    .prepare(`UPDATE recordings SET title = ?, transcript = ?, summary = ?, action_items = ?, recorded_at = ?, updated_at = ? WHERE id = ?`)
     .run(
       input.title?.trim() || current.title,
       input.transcript === undefined ? current.transcript : cleanText(input.transcript),
       input.summary === undefined ? current.summary : cleanText(input.summary),
+      input.action_items === undefined ? current.action_items : serializeActionItems(input.action_items),
       input.recorded_at === undefined ? current.recorded_at : cleanText(input.recorded_at),
       nowISO(),
       id
@@ -361,6 +381,19 @@ export function unlinkRecordingsForWorkOrder(workOrderId: number) {
     .run(nowISO(), workOrderId);
 }
 
+function readActionItems(source: Record<string, unknown> | FormData) {
+  if (source instanceof FormData) {
+    const values = [...source.getAll("actionItems"), ...source.getAll("action_items")].filter(
+      (value): value is string => typeof value === "string" && Boolean(value.trim())
+    );
+    if (values.length > 1) return values;
+    return values[0] || null;
+  }
+  if (source.actionItems !== undefined && source.actionItems !== null) return source.actionItems;
+  if (source.action_items !== undefined && source.action_items !== null) return source.action_items;
+  return null;
+}
+
 export function parseRecordingFields(source: Record<string, unknown> | FormData): RecordingInput {
   const read = (key: string) => {
     if (source instanceof FormData) {
@@ -380,6 +413,7 @@ export function parseRecordingFields(source: Record<string, unknown> | FormData)
     audioUrl: read("audioUrl") || read("audio_url"),
     transcript: read("transcript"),
     summary: read("summary"),
+    actionItems: readActionItems(source),
     customerId: read("customerId") || read("customer_id"),
     workOrderId: read("workOrderId") || read("work_order_id"),
   };
@@ -390,6 +424,7 @@ export function recordingHasContent(input: RecordingInput, hasFile: boolean) {
     hasFile ||
       cleanText(input.transcript) ||
       cleanText(input.summary) ||
+      serializeActionItems(input.actionItems) ||
       cleanText(input.audioUrl) ||
       cleanText(input.title)
   );

@@ -28,6 +28,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     title?: string;
     transcript?: string | null;
     summary?: string | null;
+    actionItems?: unknown;
+    action_items?: unknown;
   }>(request);
 
   try {
@@ -42,6 +44,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         title: body.title,
         transcript: body.transcript,
         summary: body.summary,
+        action_items: body.actionItems !== undefined ? body.actionItems : body.action_items,
       })
     );
   } catch (err) {
