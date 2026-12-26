@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RecordingAudio } from "@/components/RecordingAudio";
 import { parseStoredActionItems } from "@/lib/action-items";
 import { api, notifyRecordingsChanged } from "@/lib/client";
@@ -21,6 +21,7 @@ type CustomerForm = {
 type Draft = {
   requestId: string;
   customerId?: number;
+  skippedLink?: boolean;
   form: CustomerForm;
 };
 
@@ -77,6 +78,8 @@ export default function NewCustomerPage() {
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [recordingLoadFailed, setRecordingLoadFailed] = useState(false);
+  const [skippedLink, setSkippedLink] = useState(false);
+  const draftClosed = useRef(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -92,9 +95,11 @@ export default function NewCustomerPage() {
       name: draft?.form.name || name,
     });
     if (draft?.customerId) setCreatedCustomerId(draft.customerId);
+    if (draft?.skippedLink) setSkippedLink(true);
     writeDraft(nextRecordingId, {
       requestId: nextRequestId,
       customerId: draft?.customerId,
+      skippedLink: draft?.skippedLink,
       form: {
         ...EMPTY_FORM,
         ...(draft?.form || {}),
@@ -116,13 +121,14 @@ export default function NewCustomerPage() {
   }, []);
 
   useEffect(() => {
-    if (!requestId) return;
+    if (!requestId || draftClosed.current) return;
     writeDraft(recordingId, {
       requestId,
       customerId: createdCustomerId || undefined,
+      skippedLink,
       form,
     });
-  }, [createdCustomerId, form, recordingId, requestId]);
+  }, [createdCustomerId, form, recordingId, requestId, skippedLink]);
 
   const preview = useMemo(() => recording?.summary || recording?.transcript || "", [recording]);
   const actionItems = useMemo(() => parseStoredActionItems(recording?.action_items), [recording]);
@@ -204,7 +210,7 @@ export default function NewCustomerPage() {
           setError("");
           setBusy(true);
           let customerId = createdCustomerId;
-          let skippedLink = false;
+          let nextSkippedLink = skippedLink;
           try {
             if (!customerId) {
               let shouldLink = Boolean(recordingId) && (linkRecording || recordingLoadFailed || !recording);
@@ -214,30 +220,42 @@ export default function NewCustomerPage() {
                   setRecording(latest);
                   setRecordingLoadFailed(false);
                   shouldLink = canLinkRecording(latest);
-                } catch {
-                  shouldLink = Boolean(recordingId);
+                } catch (err) {
+                  const missing = err instanceof Error && /not found/i.test(err.message);
+                  shouldLink = Boolean(recordingId) && !missing;
+                  if (missing) {
+                    setRecording(null);
+                    setRecordingLoadFailed(true);
+                  }
                 }
               }
               try {
                 const created = await createCustomerRecord(shouldLink ? recordingId : null);
                 customerId = created.id;
                 if (shouldLink) notifyRecordingsChanged();
-                else if (recordingId) skippedLink = true;
+                else if (recordingId) nextSkippedLink = true;
               } catch (err) {
                 if (!shouldLink || !recordingId) throw err;
                 let latest: RecordingDetail | null = null;
+                let reloadFailed = false;
                 try {
                   latest = await loadRecording(recordingId);
                   setRecording(latest);
                 } catch {
-                  throw err;
+                  reloadFailed = true;
                 }
-                if (canLinkRecording(latest)) throw err;
+                if (!reloadFailed && canLinkRecording(latest)) throw err;
                 const created = await createCustomerRecord(null);
                 customerId = created.id;
-                skippedLink = true;
+                if (latest?.customer_id === customerId) {
+                  nextSkippedLink = false;
+                  notifyRecordingsChanged();
+                } else {
+                  nextSkippedLink = true;
+                }
               }
               setCreatedCustomerId(customerId);
+              setSkippedLink(nextSkippedLink);
             }
             if (form.boat_name.trim()) {
               await api(`/api/customers/${customerId}/boats`, {
@@ -249,8 +267,9 @@ export default function NewCustomerPage() {
                 }),
               });
             }
+            draftClosed.current = true;
             clearDraft(recordingId);
-            window.location.href = skippedLink
+            window.location.href = nextSkippedLink
               ? `/customers/${customerId}?recordingLink=skipped`
               : `/customers/${customerId}`;
           } catch (err) {
