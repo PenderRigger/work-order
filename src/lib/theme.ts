@@ -14,7 +14,9 @@ export function readStoredTheme(): ThemeName {
 
 export function readActiveTheme(): ThemeName {
   if (typeof document === "undefined") return "light";
-  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : readStoredTheme();
+  const applied = document.documentElement.getAttribute("data-theme");
+  if (applied === "dark" || applied === "light") return applied;
+  return readStoredTheme();
 }
 
 export function applyTheme(theme: ThemeName) {
@@ -24,5 +26,11 @@ export function applyTheme(theme: ThemeName) {
   } catch {
     /* private mode can block storage */
   }
+  window.dispatchEvent(new Event(THEME_EVENT));
+}
+
+export function syncThemeFromStorage() {
+  const theme = readStoredTheme();
+  document.documentElement.setAttribute("data-theme", theme);
   window.dispatchEvent(new Event(THEME_EVENT));
 }
