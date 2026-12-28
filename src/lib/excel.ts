@@ -210,7 +210,7 @@ export async function buildWorkOrderWorkbook(id: number) {
     ["Materials", job.totals.materialsSubtotal],
     ["Labor Hours", job.totals.laborHours],
     ["Labor", job.totals.laborSubtotal],
-    ["Tax", job.totals.taxAmount],
+    [`Tax (${job.totals.taxRate}% on materials)`, job.totals.taxAmount],
     ["Grand Total", job.totals.grandTotal],
   ];
   rows.forEach((row) => sheet.addRow({ field: row[0], value: row[1] }));

@@ -93,7 +93,7 @@ export default function PrintWorkOrderPage() {
       <div className="totals" style={{ marginTop: 16, maxWidth: 320, marginLeft: "auto" }}>
         <div><span>Materials</span><strong>{money(job.totals.materialsSubtotal)}</strong></div>
         <div><span>Labor</span><strong>{money(job.totals.laborSubtotal)}</strong></div>
-        <div><span>Tax</span><strong>{money(job.totals.taxAmount)}</strong></div>
+        <div><span>Tax ({job.totals.taxRate}% on materials)</span><strong>{money(job.totals.taxAmount)}</strong></div>
         <div><span>Grand total</span><strong>{money(job.totals.grandTotal)}</strong></div>
       </div>
     </div>

@@ -25,7 +25,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   shop_location: "",
   local_radius_miles: "45",
   default_hourly_rate: "95",
-  default_tax_rate: "0",
+  default_tax_rate: "5.3",
   default_markup_percent: "35",
   google_email: "",
   apple_id: "",

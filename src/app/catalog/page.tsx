@@ -27,6 +27,7 @@ const FIELD_LABELS: { key: keyof ColumnMapping; label: string }[] = [
 
 export default function CatalogPage() {
   const [lists, setLists] = useState<PriceList[]>([]);
+  const [listsLoaded, setListsLoaded] = useState(false);
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [facets, setFacets] = useState<{ distributors: string[]; brands: string[] }>({ distributors: [], brands: [] });
   const [q, setQ] = useState("");
@@ -55,6 +56,7 @@ export default function CatalogPage() {
     setFacets(data.facets);
     const listData = await api<{ lists: PriceList[] }>("/api/catalog/lists");
     setLists(listData.lists);
+    setListsLoaded(true);
   }
 
   useEffect(() => {
@@ -97,9 +99,31 @@ export default function CatalogPage() {
 
       {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}
 
+      {listsLoaded && !lists.some((list) => /kingfisher/i.test(list.distributor) || /kingfisher/i.test(list.original_filename)) ? (
+        <div className="card" style={{ marginBottom: 14, borderLeft: "4px solid #C9A227" }}>
+          <h3>Upload your Kingfisher wholesale price list</h3>
+          <p className="muted">
+            Kingfisher is not in the catalog yet. Upload the Kingfisher wholesale sheet below with distributor set to Kingfisher,
+            and map the wholesale price to Cost. Kingfisher has no separate retail list, so its retail (sell) price is set to match
+            the same New England Ropes line and size when one is in the catalog. If there is no match, sell price is cost plus the default markup.
+          </p>
+          <button
+            className="btn gold"
+            type="button"
+            onClick={() => {
+              setDistributorName("Kingfisher");
+              document.getElementById("price-list-upload")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          >
+            Upload Kingfisher price list
+          </button>
+        </div>
+      ) : null}
+
+
       <div className="catalog-layout">
         <div>
-          <div className="card">
+          <div className="card" id="price-list-upload">
             <h3>Upload price list</h3>
             <p className="muted">Supports .xlsx, .xls, and .csv, including multi-sheet workbooks from Fisheries Supply, Rig-Rite, Defender, Harken, Schaefer, and Ronstan.</p>
             <div className="field">

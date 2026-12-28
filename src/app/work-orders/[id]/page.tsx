@@ -214,7 +214,7 @@ export default function WorkOrderDetailPage() {
             </div>
             <div className="field"><label>Scope of work</label><textarea value={job.scope || ""} onChange={(e) => setJob({ ...job, scope: e.target.value })} /></div>
             <div className="field"><label>Internal notes</label><textarea value={job.notes || ""} onChange={(e) => setJob({ ...job, notes: e.target.value })} /></div>
-            <div className="field"><label>Tax rate %</label><input type="number" step="0.01" value={job.tax_rate ?? 0} onChange={(e) => setJob({ ...job, tax_rate: Number(e.target.value) })} /></div>
+            <div className="field"><label>Tax rate % (materials only, labor is not taxed)</label><input type="number" step="0.01" value={job.tax_rate ?? 0} onChange={(e) => setJob({ ...job, tax_rate: Number(e.target.value) })} /></div>
             <button
               className="btn danger"
               type="button"
@@ -235,7 +235,7 @@ export default function WorkOrderDetailPage() {
             <div><span>Materials</span><strong>{money(job.totals.materialsSubtotal)}</strong></div>
             <div><span>Labor hours</span><strong>{job.totals.laborHours.toFixed(2)}</strong></div>
             <div><span>Labor</span><strong>{money(job.totals.laborSubtotal)}</strong></div>
-            <div><span>Tax ({job.totals.taxRate}%)</span><strong>{money(job.totals.taxAmount)}</strong></div>
+            <div><span>Tax ({job.totals.taxRate}% on materials)</span><strong>{money(job.totals.taxAmount)}</strong></div>
             <div><span>Grand total</span><strong>{money(job.totals.grandTotal)}</strong></div>
           </div>
           <div className="card" style={{ marginTop: 14 }}>
@@ -341,9 +341,6 @@ export default function WorkOrderDetailPage() {
                 <button className="btn gold" type="submit">Save customer & boat</button>
               </form>
             )}
-          </div>
-          <div style={{ marginTop: 14 }}>
-            <RecordingsPanel customerId={job.customer.id} workOrderId={job.id} />
           </div>
           <div style={{ marginTop: 14 }}>
             <FilePanel files={job.files} customerId={job.customer.id} boatId={job.boat?.id} workOrderId={job.id} onChange={load} />
@@ -530,6 +527,10 @@ export default function WorkOrderDetailPage() {
           <div className="field"><label>Work performed</label><textarea value={labor.notes} onChange={(e) => setLabor({ ...labor, notes: e.target.value })} /></div>
           <button className="btn gold" type="submit">Log hours</button>
         </form>
+      </div>
+
+      <div id="recordings" style={{ marginTop: 14, marginBottom: 80 }}>
+        <RecordingsPanel customerId={job.customer.id} workOrderId={job.id} />
       </div>
 
       <button className="fab-save no-print" type="button" onClick={() => saveWorkOrder()}>
