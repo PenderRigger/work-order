@@ -112,6 +112,10 @@ export default function CatalogPage() {
             type="button"
             onClick={() => {
               setDistributorName("Kingfisher");
+              setPreview(null);
+              setReimportId(undefined);
+              setSelectedSheets([]);
+              setMapping(EMPTY_MAPPING);
               document.getElementById("price-list-upload")?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
           >

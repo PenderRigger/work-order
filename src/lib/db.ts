@@ -291,6 +291,22 @@ function seedDefaults(db: Database.Database) {
     ).run(randomBytes(24).toString("hex"));
   }
 
+  const taxMigrated = db.prepare(`SELECT value FROM settings WHERE key = 'default_tax_rate_migrated_5_3'`).get() as
+    | { value: string }
+    | undefined;
+  if (!taxMigrated) {
+    const taxRate = db.prepare(`SELECT value FROM settings WHERE key = 'default_tax_rate'`).get() as
+      | { value: string }
+      | undefined;
+    if (!taxRate || taxRate.value === "" || taxRate.value === "0") {
+      db.prepare(
+        `INSERT INTO settings (key, value) VALUES ('default_tax_rate', '5.3')
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      ).run();
+    }
+    db.prepare(`INSERT OR IGNORE INTO settings (key, value) VALUES ('default_tax_rate_migrated_5_3', '1')`).run();
+  }
+
   db.prepare(`INSERT OR IGNORE INTO counters (name, value) VALUES ('work_order', 1000)`).run();
 }
 
