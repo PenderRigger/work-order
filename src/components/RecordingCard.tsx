@@ -23,16 +23,23 @@ export function RecordingCard({
 
   return (
     <article className="card recording-card">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <div>
-          <h3 style={{ marginBottom: 4 }}>{recording.title}</h3>
-          <p className="muted" style={{ margin: 0 }}>
-            {recording.source} · {formatWhen(recording.recorded_at || recording.created_at)}
-            {recording.duration_seconds ? ` · ${Math.round(recording.duration_seconds)}s` : ""}
-          </p>
-        </div>
-        <span className={`badge recording-status ${recording.status}`}>{recording.status}</span>
-      </div>
+      <button
+        className="list-hit stacked recording-hit"
+        type="button"
+        onClick={() => onAssign?.(recording)}
+        disabled={!onAssign}
+      >
+        <span className="row" style={{ justifyContent: "space-between", width: "100%" }}>
+          <span>
+            <strong>{recording.title}</strong>
+            <span className="muted" style={{ display: "block" }}>
+              {recording.source} · {formatWhen(recording.recorded_at || recording.created_at)}
+              {recording.duration_seconds ? ` · ${Math.round(recording.duration_seconds)}s` : ""}
+            </span>
+          </span>
+          <span className={`badge recording-status ${recording.status}`}>{recording.status}</span>
+        </span>
+      </button>
       <div className="row" style={{ margin: "10px 0" }}>
         {recording.customer_id ? (
           <Link className="badge" style={{ background: "#0A1B2E" }} href={`/customers/${recording.customer_id}`}>

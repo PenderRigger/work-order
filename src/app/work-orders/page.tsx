@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ClickableTableRow } from "@/components/ClickableTableRow";
+import { ListSelectBar } from "@/components/ListSelectBar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api } from "@/lib/client";
+import { useListSelection } from "@/lib/list-selection";
 import type { Status } from "@/lib/types";
 
 type Job = {
@@ -25,6 +28,11 @@ export default function WorkOrdersPage() {
   const [statuses, setStatuses] = useState<Status[]>([]);
   const [statusId, setStatusId] = useState("");
   const [q, setQ] = useState("");
+  const [bulkStatus, setBulkStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const ids = useMemo(() => jobs.map((job) => job.id), [jobs]);
+  const selection = useListSelection(ids);
 
   async function load() {
     const params = new URLSearchParams();
@@ -37,6 +45,53 @@ export default function WorkOrdersPage() {
     api<Status[]>("/api/statuses").then(setStatuses);
     load();
   }, []);
+
+  async function applyStatus() {
+    if (!bulkStatus || selection.selected.length === 0) return;
+    setBusy(true);
+    setError("");
+    try {
+      const results = await Promise.allSettled(
+        selection.selected.map((id) =>
+          api(`/api/work-orders/${id}`, { method: "PATCH", body: JSON.stringify({ status_id: Number(bulkStatus) }) })
+        )
+      );
+      const failed = results.filter((result) => result.status === "rejected").length;
+      await load();
+      if (failed) {
+        setError(`Could not update ${failed} work order${failed === 1 ? "" : "s"}. The list was reloaded.`);
+      } else {
+        selection.cancel();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update status");
+      await load().catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteSelected() {
+    if (selection.selected.length === 0) return;
+    if (!confirm(`Delete ${selection.selected.length} work order${selection.selected.length === 1 ? "" : "s"}?`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      const results = await Promise.allSettled(selection.selected.map((id) => api(`/api/work-orders/${id}`, { method: "DELETE" })));
+      const failed = results.filter((result) => result.status === "rejected").length;
+      await load();
+      if (failed) {
+        setError(`Could not delete ${failed} work order${failed === 1 ? "" : "s"}. The list was reloaded.`);
+      } else {
+        selection.cancel();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete work orders");
+      await load().catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
@@ -71,10 +126,37 @@ export default function WorkOrdersPage() {
           <button className="btn" type="button" onClick={load}>Filter</button>
         </div>
       </div>
+      {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}
+      <ListSelectBar
+        selecting={selection.selecting}
+        selectedCount={selection.selected.length}
+        totalCount={jobs.length}
+        onStart={selection.start}
+        onCancel={selection.cancel}
+        onToggleAll={selection.toggleAll}
+      >
+        <select
+          aria-label="Status for selected work orders"
+          value={bulkStatus}
+          onChange={(e) => setBulkStatus(e.target.value)}
+        >
+          <option value="">Change status</option>
+          {statuses.map((status) => (
+            <option key={status.id} value={status.id}>{status.name}</option>
+          ))}
+        </select>
+        <button className="btn" type="button" onClick={applyStatus} disabled={busy || !bulkStatus || selection.selected.length === 0}>
+          Apply status
+        </button>
+        <button className="btn danger" type="button" onClick={deleteSelected} disabled={busy || selection.selected.length === 0}>
+          Delete
+        </button>
+      </ListSelectBar>
       <div className="card table-wrap">
         <table className="data">
           <thead>
             <tr>
+              {selection.selecting ? <th>Select</th> : null}
               <th>WO #</th>
               <th>Job</th>
               <th>Customer / Boat</th>
@@ -84,8 +166,16 @@ export default function WorkOrdersPage() {
           </thead>
           <tbody>
             {jobs.map((job) => (
-              <tr key={job.id}>
-                <td><Link href={`/work-orders/${job.id}`}><strong>{job.wo_number}</strong></Link></td>
+              <ClickableTableRow
+                key={job.id}
+                href={`/work-orders/${job.id}`}
+                selecting={selection.selecting}
+                selected={selection.selectedSet.has(job.id)}
+                onToggle={() => selection.toggle(job.id)}
+              >
+                <td>
+                  {selection.selecting ? <strong>{job.wo_number}</strong> : <Link href={`/work-orders/${job.id}`}><strong>{job.wo_number}</strong></Link>}
+                </td>
                 <td>{job.title}</td>
                 <td>
                   {job.customer_name}
@@ -93,7 +183,7 @@ export default function WorkOrdersPage() {
                 </td>
                 <td>{job.scheduled_date || "—"}</td>
                 <td><StatusBadge name={job.status_name} color={job.status_color} /></td>
-              </tr>
+              </ClickableTableRow>
             ))}
           </tbody>
         </table>

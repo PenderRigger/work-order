@@ -247,8 +247,11 @@ export default function WorkOrderDetailPage() {
             </div>
             {!editingParty ? (
               <>
-                <p><Link href={`/customers/${job.customer.id}`}>{job.customer.name}</Link></p>
-                <p>{job.customer.phone}<br />{job.customer.email}</p>
+                <Link href={`/customers/${job.customer.id}`} className="list-hit stacked">
+                  <strong>{job.customer.name}</strong>
+                  <span>{job.customer.phone}</span>
+                  <span>{job.customer.email}</span>
+                </Link>
                 {job.boat ? (
                   <>
                     <p><strong>{job.boat.name}</strong>{job.boat.type ? ` · ${job.boat.type}` : ""}</p>

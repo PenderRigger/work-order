@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ClickableTableRow } from "@/components/ClickableTableRow";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api } from "@/lib/client";
 
@@ -176,13 +177,13 @@ export default function DashboardPage() {
             </thead>
             <tbody>
               {data.jobs.map((job) => (
-                <tr key={job.id}>
+                <ClickableTableRow key={job.id} href={`/work-orders/${job.id}`}>
                   <td><Link href={`/work-orders/${job.id}`}>{job.wo_number}</Link></td>
                   <td>{job.title}</td>
                   <td>{job.customer_name}</td>
                   <td>{job.scheduled_date || "—"}</td>
                   <td><StatusBadge name={job.status_name} color={job.status_color} /></td>
-                </tr>
+                </ClickableTableRow>
               ))}
             </tbody>
           </table>
@@ -193,12 +194,12 @@ export default function DashboardPage() {
         <h3>Upcoming scheduled jobs</h3>
         {data.upcoming.length === 0 ? <p className="muted">No upcoming dates yet.</p> : null}
         {data.upcoming.map((job) => (
-          <div key={job.id} className="row" style={{ justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
-            <Link href={`/work-orders/${job.id}`}>
+          <Link key={job.id} href={`/work-orders/${job.id}`} className="list-hit">
+            <span>
               <strong>{job.scheduled_date}</strong> · {job.wo_number} {job.title}
-            </Link>
+            </span>
             <StatusBadge name={job.status_name} color={job.status_color} />
-          </div>
+          </Link>
         ))}
         <p className="muted" style={{ marginBottom: 0 }}>Drag a job to another column, or use the status menu on the card. Sample jobs can be cleared from Settings.</p>
       </div>

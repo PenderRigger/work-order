@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 
@@ -13,7 +14,7 @@ type CalendarInfo = {
   appleId: string;
   googleConnected: boolean;
   googleClientConfigured: boolean;
-  jobs: Array<{ wo_number: string; title: string; scheduled_date: string | null; due_date: string | null; customer_name: string }>;
+  jobs: Array<{ id: number; wo_number: string; title: string; scheduled_date: string | null; due_date: string | null; customer_name: string }>;
 };
 
 export default function CalendarPage() {
@@ -89,10 +90,10 @@ export default function CalendarPage() {
           </ol>
           <h3>Scheduled jobs on the feed</h3>
           {info.jobs.map((job) => (
-            <div key={job.wo_number} className="job-card">
+            <Link key={job.id} href={`/work-orders/${job.id}`} className="job-card">
               <strong>{job.scheduled_date || job.due_date}</strong> · {job.wo_number} {job.title}
               <div className="muted">{job.customer_name}</div>
-            </div>
+            </Link>
           ))}
         </div>
         <form

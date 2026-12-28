@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const NAV = [
   { href: "/", label: "Dashboard" },
@@ -85,6 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
+        <ThemeToggle />
         <button className="btn ghost sidebar-signout" type="button" onClick={onSignOut} disabled={signingOut}>
           {signingOut ? "Signing out…" : "Sign Out"}
         </button>
@@ -97,9 +99,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <p>Field access</p>
           </div>
         </div>
-        <button className="btn ghost small" type="button" onClick={onSignOut} disabled={signingOut}>
-          {signingOut ? "Signing out…" : "Sign Out"}
-        </button>
+        <div className="mobile-topbar-actions">
+          <ThemeToggle compact />
+          <button className="btn ghost small" type="button" onClick={onSignOut} disabled={signingOut}>
+            {signingOut ? "Signing out…" : "Sign Out"}
+          </button>
+        </div>
       </div>
       <main className="main">
         {unassignedCount > 0 && pathname !== "/recordings" && pathname !== "/customers/new" ? (

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
 
@@ -40,6 +41,7 @@ const FILTERS = [
 ] as const;
 
 export default function MapPage() {
+  const router = useRouter();
   const [data, setData] = useState<MapPayload | null>(null);
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>("open");
   const [showClosed, setShowClosed] = useState(false);
@@ -125,7 +127,22 @@ export default function MapPage() {
         <h3>{jobs.length} job{jobs.length === 1 ? "" : "s"}</h3>
         {jobs.length === 0 ? <p className="muted">No jobs in this view.</p> : null}
         {jobs.map((job) => (
-          <div key={job.id} className="job-card">
+          <div
+            key={job.id}
+            className="job-card click-card"
+            role="link"
+            tabIndex={0}
+            onClick={(event) => {
+              if ((event.target as HTMLElement).closest("a, button")) return;
+              router.push(`/work-orders/${job.id}`);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              if ((event.target as HTMLElement).closest("a, button")) return;
+              event.preventDefault();
+              router.push(`/work-orders/${job.id}`);
+            }}
+          >
             <div className="row" style={{ justifyContent: "space-between" }}>
               <Link href={`/work-orders/${job.id}`}><strong>{job.wo_number}</strong> · {job.title}</Link>
               <span className="badge" style={{ background: job.status_color }}>{job.status_name}</span>

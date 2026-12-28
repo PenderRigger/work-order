@@ -79,14 +79,16 @@ export function FilePanel({
           const isImage = (file.mime_type || "").startsWith("image/");
           return (
             <div className="file-tile" key={file.id}>
-              {isImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/files/${file.id}`} alt={file.original_name} />
-              ) : (
-                <div style={{ height: 110, display: "grid", placeItems: "center", background: "#eef3f8" }}>DOC</div>
-              )}
+              <a className="file-open" href={`/api/files/${file.id}`} target="_blank" rel="noreferrer">
+                {isImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`/api/files/${file.id}`} alt={file.original_name} />
+                ) : (
+                  <div className="file-doc">DOC</div>
+                )}
+                <div className="meta-name">{file.original_name}</div>
+              </a>
               <div className="meta">
-                <div>{file.original_name}</div>
                 <div className="row" style={{ marginTop: 6 }}>
                   <a className="btn ghost small" href={`/api/files/${file.id}?download=1`}>
                     Download
