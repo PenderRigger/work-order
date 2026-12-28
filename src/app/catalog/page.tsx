@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { money } from "@/lib/format";
 import type { CatalogItem, ColumnMapping, PriceList, SheetPreview } from "@/lib/types";
@@ -40,6 +40,8 @@ export default function CatalogPage() {
   const [reimportId, setReimportId] = useState<number | undefined>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const previewRequestId = useRef(0);
+  const workbookInputRef = useRef<HTMLInputElement>(null);
 
   const activeSheet = useMemo(
     () => preview?.sheets.find((sheet) => selectedSheets.includes(sheet.name)) || preview?.sheets[0],
@@ -64,6 +66,7 @@ export default function CatalogPage() {
   }, []);
 
   async function previewFile(nextFile: File, priceListId?: number) {
+    const requestId = ++previewRequestId.current;
     setBusy(true);
     setError("");
     try {
@@ -73,14 +76,16 @@ export default function CatalogPage() {
         method: "POST",
         body: form,
       });
+      if (requestId !== previewRequestId.current) return;
       setPreview(data);
       setSelectedSheets(data.sheets.filter((sheet) => sheet.rowCount > 0).map((sheet) => sheet.name));
       setMapping(data.sheets[0]?.suggestedMapping || EMPTY_MAPPING);
       setReimportId(priceListId);
     } catch (err) {
+      if (requestId !== previewRequestId.current) return;
       setError(err instanceof Error ? err.message : "Could not read workbook");
     } finally {
-      setBusy(false);
+      if (requestId === previewRequestId.current) setBusy(false);
     }
   }
 
@@ -111,11 +116,14 @@ export default function CatalogPage() {
             className="btn gold"
             type="button"
             onClick={() => {
+              previewRequestId.current += 1;
               setDistributorName("Kingfisher");
               setPreview(null);
               setReimportId(undefined);
               setSelectedSheets([]);
               setMapping(EMPTY_MAPPING);
+              setBusy(false);
+              if (workbookInputRef.current) workbookInputRef.current.value = "";
               document.getElementById("price-list-upload")?.scrollIntoView({ behavior: "smooth", block: "start" });
             }}
           >
@@ -137,6 +145,7 @@ export default function CatalogPage() {
             <div className="field">
               <label>Workbook</label>
               <input
+                ref={workbookInputRef}
                 type="file"
                 accept=".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
                 onChange={(e) => {

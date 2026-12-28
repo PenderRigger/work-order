@@ -171,15 +171,22 @@ function ropeLine(text: string) {
   return null;
 }
 
+function canonicalMm(value: number) {
+  const rounded = Math.round(value);
+  if (rounded === 13) return 12;
+  if (rounded === 19) return 18;
+  return rounded;
+}
+
 function ropeDiameterMm(text: string) {
-  const mm = text.match(/(\d+(?:\.\d+)?)\s*mm\b/i);
-  if (mm) return Math.round(Number(mm[1]));
   const inch = text.match(/(\d+)\s*\/\s*(\d+)\s*(?:"|in\b|inch)/i) || text.match(/\b(\d+)\s*\/\s*(\d+)\b/);
   if (inch) {
     const nominal = NOMINAL_INCH_MM[`${Number(inch[1])}/${Number(inch[2])}`];
     if (nominal != null) return nominal;
-    return Math.round((Number(inch[1]) / Number(inch[2])) * 25.4);
+    return canonicalMm((Number(inch[1]) / Number(inch[2])) * 25.4);
   }
+  const mm = text.match(/(\d+(?:\.\d+)?)\s*mm\b/i);
+  if (mm) return canonicalMm(Number(mm[1]));
   return null;
 }
 
@@ -187,10 +194,19 @@ function normalizeUnit(unit: string | null) {
   const value = (unit || "").trim().toLowerCase();
   if (!value) return "";
   if (/^(ft|foot|feet|lf|per foot|\/ft)$/.test(value)) return "ft";
-  if (/^(ea|each|pc|pcs|piece)$/.test(value)) return "ea";
+  if (/^(ea|each|pc|pcs|piece)$/.test(value)) return "";
   if (/(spool|reel|coil)/.test(value)) return "spool";
   if (/^(m|meter|metre|meters|metres)$/.test(value)) return "m";
   return value;
+}
+
+function inferUnit(unit: string | null, description: string | null) {
+  const normalized = normalizeUnit(unit);
+  if (normalized) return normalized;
+  const text = (description || "").toLowerCase();
+  if (/(spool|reel|coil)/.test(text)) return "spool";
+  if (/\b(ft|foot|feet|per foot)\b/.test(text)) return "ft";
+  return "";
 }
 
 function defaultMarkedUpPrice(cost: number | null, markup: number | null) {
@@ -198,8 +214,30 @@ function defaultMarkedUpPrice(cost: number | null, markup: number | null) {
   return Math.round(cost * (1 + (markup ?? 35) / 100) * 100) / 100;
 }
 
-function ropePriceKey(line: string, diameterMm: number, unit: string | null) {
-  return `${line}|${diameterMm}|${normalizeUnit(unit)}`;
+function ropePriceKey(line: string, diameterMm: number, unit: string) {
+  return `${line}|${diameterMm}|${unit}`;
+}
+
+function lookupRopePrice(
+  prices: Map<string, number>,
+  pricesBySize: Map<string, { unit: string; price: number }[]>,
+  line: string,
+  diameterMm: number,
+  unit: string
+) {
+  if (unit) {
+    const exact = prices.get(ropePriceKey(line, diameterMm, unit));
+    if (exact != null) return exact;
+  }
+  const candidates = pricesBySize.get(`${line}|${diameterMm}`) || [];
+  if (!candidates.length) return null;
+  if (!unit) {
+    const unique = [...new Set(candidates.map((item) => item.price))];
+    if (unique.length === 1) return unique[0];
+    return candidates.find((item) => item.unit === "ft")?.price ?? candidates[0].price;
+  }
+  const unspecified = candidates.find((item) => !item.unit);
+  return unspecified?.price ?? null;
 }
 
 /**
@@ -235,26 +273,34 @@ export function applyKingfisherRetailFromNewEngland(db = getDb()) {
     )
     .all() as { description: string | null; part_number: string | null; sell_price: number | null; list_price: number | null; unit: string | null }[];
   const nerPrices = new Map<string, number>();
+  const nerPricesBySize = new Map<string, { unit: string; price: number }[]>();
   for (const row of ner) {
     const text = `${row.description || ""} ${row.part_number || ""}`;
     const line = ropeLine(text);
     const dia = ropeDiameterMm(row.description || "");
     const price = row.sell_price ?? row.list_price;
     if (!line || dia == null || price == null) continue;
-    const key = ropePriceKey(line, dia, row.unit);
+    const unit = inferUnit(row.unit, row.description);
+    const key = ropePriceKey(line, dia, unit);
     if (!nerPrices.has(key)) nerPrices.set(key, price);
+    const sizeKey = `${line}|${dia}`;
+    const bucket = nerPricesBySize.get(sizeKey) || [];
+    bucket.push({ unit, price });
+    nerPricesBySize.set(sizeKey, bucket);
   }
   const update = db.prepare(`UPDATE catalog_items SET list_price = ?, sell_price = ? WHERE id = ?`);
   let matched = 0;
   for (const row of kingfisher) {
     if (row.list_price != null) continue;
-    const autoPrice = defaultMarkedUpPrice(row.cost, row.markup_percent);
-    if (row.sell_price != null && autoPrice != null && row.sell_price !== autoPrice) continue;
+    if (row.sell_price != null) {
+      const autoPrice = defaultMarkedUpPrice(row.cost, row.markup_percent);
+      if (autoPrice == null || row.sell_price !== autoPrice) continue;
+    }
     const text = `${row.description || ""} ${row.part_number || ""}`;
     const line = ropeLine(text);
     const dia = ropeDiameterMm(row.description || "");
     if (!line || dia == null) continue;
-    const price = nerPrices.get(ropePriceKey(line, dia, row.unit));
+    const price = lookupRopePrice(nerPrices, nerPricesBySize, line, dia, inferUnit(row.unit, row.description));
     if (price == null) continue;
     update.run(price, price, row.id);
     matched += 1;
