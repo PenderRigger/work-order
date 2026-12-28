@@ -1,4 +1,5 @@
 import { LoginForm } from "@/components/LoginForm";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { isAuthConfigured, isProduction, safeNextPath } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,9 @@ export default async function LoginPage({
 
   return (
     <div className="login-screen">
+      <div className="login-theme">
+        <ThemeToggle />
+      </div>
       <div className="login-card">
         <div className="brand login-brand">
           <div className="brand-mark">PS</div>

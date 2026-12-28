@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ClickableTableRow } from "@/components/ClickableTableRow";
+import { ListSelectBar } from "@/components/ListSelectBar";
 import { api } from "@/lib/client";
+import { useListSelection } from "@/lib/list-selection";
 
 type CustomerRow = {
   id: number;
@@ -26,6 +29,9 @@ export default function CustomersPage() {
     boat_location: "",
   });
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ids = useMemo(() => rows.map((row) => row.id), [rows]);
+  const selection = useListSelection(ids);
 
   async function load(search = q) {
     setRows(await api<CustomerRow[]>(`/api/customers?q=${encodeURIComponent(search)}`));
@@ -34,6 +40,22 @@ export default function CustomersPage() {
   useEffect(() => {
     load("").catch((err) => setError(err.message));
   }, []);
+
+  async function deleteSelected() {
+    if (selection.selected.length === 0) return;
+    if (!confirm(`Delete ${selection.selected.length} customer${selection.selected.length === 1 ? "" : "s"} and their work orders?`)) return;
+    setBusy(true);
+    setError("");
+    try {
+      await Promise.all(selection.selected.map((id) => api(`/api/customers/${id}`, { method: "DELETE" })));
+      selection.cancel();
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete customers");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
@@ -60,10 +82,23 @@ export default function CustomersPage() {
             <button className="btn" type="button" onClick={() => load()}>Search</button>
           </div>
           {error ? <p>{error}</p> : null}
+          <ListSelectBar
+            selecting={selection.selecting}
+            selectedCount={selection.selected.length}
+            totalCount={rows.length}
+            onStart={selection.start}
+            onCancel={selection.cancel}
+            onToggleAll={selection.toggleAll}
+          >
+            <button className="btn danger" type="button" onClick={deleteSelected} disabled={busy || selection.selected.length === 0}>
+              Delete
+            </button>
+          </ListSelectBar>
           <div className="table-wrap">
             <table className="data">
               <thead>
                 <tr>
+                  {selection.selecting ? <th>Select</th> : null}
                   <th>Customer</th>
                   <th>Contact</th>
                   <th>Boats</th>
@@ -72,15 +107,23 @@ export default function CustomersPage() {
               </thead>
               <tbody>
                 {rows.map((row) => (
-                  <tr key={row.id}>
-                    <td><Link href={`/customers/${row.id}`}><strong>{row.name}</strong></Link></td>
+                  <ClickableTableRow
+                    key={row.id}
+                    href={`/customers/${row.id}`}
+                    selecting={selection.selecting}
+                    selected={selection.selectedSet.has(row.id)}
+                    onToggle={() => selection.toggle(row.id)}
+                  >
+                    <td>
+                      {selection.selecting ? <strong>{row.name}</strong> : <Link href={`/customers/${row.id}`}><strong>{row.name}</strong></Link>}
+                    </td>
                     <td>
                       <div>{row.phone || "—"}</div>
                       <div className="muted">{row.email || ""}</div>
                     </td>
                     <td>{row.boat_count}</td>
                     <td>{row.work_order_count}</td>
-                  </tr>
+                  </ClickableTableRow>
                 ))}
               </tbody>
             </table>
