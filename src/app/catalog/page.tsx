@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { money } from "@/lib/format";
 import type { CatalogItem, ColumnMapping, PriceList, SheetPreview } from "@/lib/types";
@@ -27,6 +27,7 @@ const FIELD_LABELS: { key: keyof ColumnMapping; label: string }[] = [
 
 export default function CatalogPage() {
   const [lists, setLists] = useState<PriceList[]>([]);
+  const [listsLoaded, setListsLoaded] = useState(false);
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [facets, setFacets] = useState<{ distributors: string[]; brands: string[] }>({ distributors: [], brands: [] });
   const [q, setQ] = useState("");
@@ -39,6 +40,8 @@ export default function CatalogPage() {
   const [reimportId, setReimportId] = useState<number | undefined>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const previewRequestId = useRef(0);
+  const workbookInputRef = useRef<HTMLInputElement>(null);
 
   const activeSheet = useMemo(
     () => preview?.sheets.find((sheet) => selectedSheets.includes(sheet.name)) || preview?.sheets[0],
@@ -55,6 +58,7 @@ export default function CatalogPage() {
     setFacets(data.facets);
     const listData = await api<{ lists: PriceList[] }>("/api/catalog/lists");
     setLists(listData.lists);
+    setListsLoaded(true);
   }
 
   useEffect(() => {
@@ -62,6 +66,7 @@ export default function CatalogPage() {
   }, []);
 
   async function previewFile(nextFile: File, priceListId?: number) {
+    const requestId = ++previewRequestId.current;
     setBusy(true);
     setError("");
     try {
@@ -71,14 +76,16 @@ export default function CatalogPage() {
         method: "POST",
         body: form,
       });
+      if (requestId !== previewRequestId.current) return;
       setPreview(data);
       setSelectedSheets(data.sheets.filter((sheet) => sheet.rowCount > 0).map((sheet) => sheet.name));
       setMapping(data.sheets[0]?.suggestedMapping || EMPTY_MAPPING);
       setReimportId(priceListId);
     } catch (err) {
+      if (requestId !== previewRequestId.current) return;
       setError(err instanceof Error ? err.message : "Could not read workbook");
     } finally {
-      setBusy(false);
+      if (requestId === previewRequestId.current) setBusy(false);
     }
   }
 
@@ -97,9 +104,38 @@ export default function CatalogPage() {
 
       {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}
 
+      {listsLoaded && !lists.some((list) => /kingfisher/i.test(list.distributor) || /kingfisher/i.test(list.original_filename)) ? (
+        <div className="card" style={{ marginBottom: 14, borderLeft: "4px solid #C9A227" }}>
+          <h3>Upload your Kingfisher wholesale price list</h3>
+          <p className="muted">
+            Kingfisher is not in the catalog yet. Upload the Kingfisher wholesale sheet below with distributor set to Kingfisher,
+            and map the wholesale price to Cost. Kingfisher has no separate retail list, so its retail (sell) price is set to match
+            the same New England Ropes line and size when one is in the catalog. If there is no match, sell price is cost plus the default markup.
+          </p>
+          <button
+            className="btn gold"
+            type="button"
+            onClick={() => {
+              previewRequestId.current += 1;
+              setDistributorName("Kingfisher");
+              setPreview(null);
+              setReimportId(undefined);
+              setSelectedSheets([]);
+              setMapping(EMPTY_MAPPING);
+              setBusy(false);
+              if (workbookInputRef.current) workbookInputRef.current.value = "";
+              document.getElementById("price-list-upload")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          >
+            Upload Kingfisher price list
+          </button>
+        </div>
+      ) : null}
+
+
       <div className="catalog-layout">
         <div>
-          <div className="card">
+          <div className="card" id="price-list-upload">
             <h3>Upload price list</h3>
             <p className="muted">Supports .xlsx, .xls, and .csv, including multi-sheet workbooks from Fisheries Supply, Rig-Rite, Defender, Harken, Schaefer, and Ronstan.</p>
             <div className="field">
@@ -109,6 +145,7 @@ export default function CatalogPage() {
             <div className="field">
               <label>Workbook</label>
               <input
+                ref={workbookInputRef}
                 type="file"
                 accept=".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
                 onChange={(e) => {

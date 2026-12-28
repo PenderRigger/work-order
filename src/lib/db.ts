@@ -25,7 +25,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   shop_location: "",
   local_radius_miles: "45",
   default_hourly_rate: "95",
-  default_tax_rate: "0",
+  default_tax_rate: "5.3",
   default_markup_percent: "35",
   google_email: "",
   apple_id: "",
@@ -289,6 +289,22 @@ function seedDefaults(db: Database.Database) {
       `INSERT INTO settings (key, value) VALUES ('bot_import_token', ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`
     ).run(randomBytes(24).toString("hex"));
+  }
+
+  const taxMigrated = db.prepare(`SELECT value FROM settings WHERE key = 'default_tax_rate_migrated_5_3'`).get() as
+    | { value: string }
+    | undefined;
+  if (!taxMigrated) {
+    const taxRate = db.prepare(`SELECT value FROM settings WHERE key = 'default_tax_rate'`).get() as
+      | { value: string }
+      | undefined;
+    if (!taxRate || taxRate.value === "" || taxRate.value === "0") {
+      db.prepare(
+        `INSERT INTO settings (key, value) VALUES ('default_tax_rate', '5.3')
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      ).run();
+    }
+    db.prepare(`INSERT OR IGNORE INTO settings (key, value) VALUES ('default_tax_rate_migrated_5_3', '1')`).run();
   }
 
   db.prepare(`INSERT OR IGNORE INTO counters (name, value) VALUES ('work_order', 1000)`).run();

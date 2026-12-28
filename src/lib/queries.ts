@@ -223,7 +223,7 @@ export function getWorkOrder(id: number): WorkOrderDetail | null {
   const files = getDb()
     .prepare(`SELECT * FROM files WHERE work_order_id = ? ORDER BY created_at DESC`)
     .all(id) as StoredFile[];
-  const taxRate = job.tax_rate ?? Number(getSetting("default_tax_rate", "0"));
+  const taxRate = job.tax_rate ?? Number(getSetting("default_tax_rate", "5.3"));
   return {
     ...job,
     customer,
@@ -271,7 +271,7 @@ export function createWorkOrder(input: {
       todayISO(),
       input.scheduled_date || null,
       input.due_date || null,
-      Number(getSetting("default_tax_rate", "0")),
+      Number(getSetting("default_tax_rate", "5.3")),
       input.notes || null,
       location,
       ts,

@@ -13,7 +13,8 @@ export function calculateTotals(
   const laborSubtotal = roundMoney(
     laborEntries.reduce((sum, entry) => sum + Number(entry.hours || 0) * Number(entry.hourly_rate || 0), 0)
   );
-  const taxable = materialsSubtotal + laborSubtotal;
+  // Sales tax applies to sold goods (materials/parts) only. Labor is not taxed.
+  const taxable = materialsSubtotal;
   const rate = Number(taxRate || 0);
   const taxAmount = roundMoney(taxable * (rate / 100));
   return {
@@ -22,6 +23,6 @@ export function calculateTotals(
     laborSubtotal,
     taxRate: rate,
     taxAmount,
-    grandTotal: roundMoney(taxable + taxAmount),
+    grandTotal: roundMoney(materialsSubtotal + laborSubtotal + taxAmount),
   };
 }

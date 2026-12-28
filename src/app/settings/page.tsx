@@ -49,7 +49,7 @@ export default function SettingsPage() {
             ["shop_location", "Shop location for the job map"],
             ["local_radius_miles", "Nearby yard radius (miles)"],
             ["default_hourly_rate", "Default hourly rate"],
-            ["default_tax_rate", "Default tax rate %"],
+            ["default_tax_rate", "Default tax rate % (charged on materials only; labor is not taxed)"],
             ["default_markup_percent", "Default catalog markup %"],
           ].map(([key, label]) => (
             <div className="field" key={key}>
