@@ -195,18 +195,9 @@ function normalizeUnit(unit: string | null) {
   if (!value) return "";
   if (/^(ft|foot|feet|lf|per foot|\/ft)$/.test(value)) return "ft";
   if (/^(ea|each|pc|pcs|piece)$/.test(value)) return "";
-  if (/(spool|reel|coil)/.test(value)) return "spool";
+  if (/^(spool|reel|coil|rl|sp|spl|reels|spools)$/.test(value) || /(spool|reel|coil)/.test(value)) return "spool";
   if (/^(m|meter|metre|meters|metres)$/.test(value)) return "m";
   return value;
-}
-
-function inferUnit(unit: string | null, description: string | null) {
-  const normalized = normalizeUnit(unit);
-  if (normalized) return normalized;
-  const text = (description || "").toLowerCase();
-  if (/(spool|reel|coil)/.test(text)) return "spool";
-  if (/\b(ft|foot|feet|per foot)\b/.test(text)) return "ft";
-  return "";
 }
 
 function defaultMarkedUpPrice(cost: number | null, markup: number | null) {
@@ -233,11 +224,9 @@ function lookupRopePrice(
   if (!candidates.length) return null;
   if (!unit) {
     const unique = [...new Set(candidates.map((item) => item.price))];
-    if (unique.length === 1) return unique[0];
-    return candidates.find((item) => item.unit === "ft")?.price ?? candidates[0].price;
+    return unique.length === 1 ? unique[0] : null;
   }
-  const unspecified = candidates.find((item) => !item.unit);
-  return unspecified?.price ?? null;
+  return null;
 }
 
 /**
@@ -280,7 +269,7 @@ export function applyKingfisherRetailFromNewEngland(db = getDb()) {
     const dia = ropeDiameterMm(row.description || "");
     const price = row.sell_price ?? row.list_price;
     if (!line || dia == null || price == null) continue;
-    const unit = inferUnit(row.unit, row.description);
+    const unit = normalizeUnit(row.unit);
     const key = ropePriceKey(line, dia, unit);
     if (!nerPrices.has(key)) nerPrices.set(key, price);
     const sizeKey = `${line}|${dia}`;
@@ -300,7 +289,7 @@ export function applyKingfisherRetailFromNewEngland(db = getDb()) {
     const line = ropeLine(text);
     const dia = ropeDiameterMm(row.description || "");
     if (!line || dia == null) continue;
-    const price = lookupRopePrice(nerPrices, nerPricesBySize, line, dia, inferUnit(row.unit, row.description));
+    const price = lookupRopePrice(nerPrices, nerPricesBySize, line, dia, normalizeUnit(row.unit));
     if (price == null) continue;
     update.run(price, price, row.id);
     matched += 1;
