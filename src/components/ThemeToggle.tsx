@@ -1,19 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { applyTheme, readStoredTheme, type ThemeName } from "@/lib/theme";
+import { applyTheme, readActiveTheme, THEME_EVENT, type ThemeName } from "@/lib/theme";
 
 export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const [theme, setTheme] = useState<ThemeName>("light");
 
   useEffect(() => {
-    setTheme(readStoredTheme());
+    function sync() {
+      setTheme(readActiveTheme());
+    }
+    sync();
+    window.addEventListener(THEME_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(THEME_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
 
   function toggle() {
-    const next = theme === "dark" ? "light" : "dark";
-    applyTheme(next);
-    setTheme(next);
+    applyTheme(readActiveTheme() === "dark" ? "light" : "dark");
   }
 
   return (

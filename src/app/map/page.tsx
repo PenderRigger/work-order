@@ -137,10 +137,10 @@ export default function MapPage() {
               router.push(`/work-orders/${job.id}`);
             }}
             onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                router.push(`/work-orders/${job.id}`);
-              }
+              if (event.key !== "Enter" && event.key !== " ") return;
+              if ((event.target as HTMLElement).closest("a, button")) return;
+              event.preventDefault();
+              router.push(`/work-orders/${job.id}`);
             }}
           >
             <div className="row" style={{ justifyContent: "space-between" }}>

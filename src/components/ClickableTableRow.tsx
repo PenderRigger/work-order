@@ -30,10 +30,11 @@ export function ClickableTableRow({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTableRowElement>) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      activate();
-    }
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const target = event.target as HTMLElement;
+    if (target !== event.currentTarget && target.closest("a, button, input, select, textarea, label")) return;
+    event.preventDefault();
+    activate();
   }
 
   return (

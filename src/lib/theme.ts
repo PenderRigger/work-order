@@ -1,4 +1,5 @@
 export const THEME_KEY = "pss-theme";
+export const THEME_EVENT = "pss-theme-change";
 
 export type ThemeName = "light" | "dark";
 
@@ -11,6 +12,11 @@ export function readStoredTheme(): ThemeName {
   }
 }
 
+export function readActiveTheme(): ThemeName {
+  if (typeof document === "undefined") return "light";
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : readStoredTheme();
+}
+
 export function applyTheme(theme: ThemeName) {
   document.documentElement.setAttribute("data-theme", theme);
   try {
@@ -18,4 +24,5 @@ export function applyTheme(theme: ThemeName) {
   } catch {
     /* private mode can block storage */
   }
+  window.dispatchEvent(new Event(THEME_EVENT));
 }

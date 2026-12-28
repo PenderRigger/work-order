@@ -47,11 +47,17 @@ export default function CustomersPage() {
     setBusy(true);
     setError("");
     try {
-      await Promise.all(selection.selected.map((id) => api(`/api/customers/${id}`, { method: "DELETE" })));
-      selection.cancel();
+      const results = await Promise.allSettled(selection.selected.map((id) => api(`/api/customers/${id}`, { method: "DELETE" })));
+      const failed = results.filter((result) => result.status === "rejected").length;
       await load();
+      if (failed) {
+        setError(`Could not delete ${failed} customer${failed === 1 ? "" : "s"}. The list was reloaded.`);
+      } else {
+        selection.cancel();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete customers");
+      await load().catch(() => undefined);
     } finally {
       setBusy(false);
     }

@@ -51,15 +51,21 @@ export default function WorkOrdersPage() {
     setBusy(true);
     setError("");
     try {
-      await Promise.all(
+      const results = await Promise.allSettled(
         selection.selected.map((id) =>
           api(`/api/work-orders/${id}`, { method: "PATCH", body: JSON.stringify({ status_id: Number(bulkStatus) }) })
         )
       );
-      selection.cancel();
+      const failed = results.filter((result) => result.status === "rejected").length;
       await load();
+      if (failed) {
+        setError(`Could not update ${failed} work order${failed === 1 ? "" : "s"}. The list was reloaded.`);
+      } else {
+        selection.cancel();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update status");
+      await load().catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -71,11 +77,17 @@ export default function WorkOrdersPage() {
     setBusy(true);
     setError("");
     try {
-      await Promise.all(selection.selected.map((id) => api(`/api/work-orders/${id}`, { method: "DELETE" })));
-      selection.cancel();
+      const results = await Promise.allSettled(selection.selected.map((id) => api(`/api/work-orders/${id}`, { method: "DELETE" })));
+      const failed = results.filter((result) => result.status === "rejected").length;
       await load();
+      if (failed) {
+        setError(`Could not delete ${failed} work order${failed === 1 ? "" : "s"}. The list was reloaded.`);
+      } else {
+        selection.cancel();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete work orders");
+      await load().catch(() => undefined);
     } finally {
       setBusy(false);
     }

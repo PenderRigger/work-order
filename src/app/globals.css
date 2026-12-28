@@ -596,8 +596,29 @@ table.data td.part input { min-width: 110px; }
 .print-sheet {
   max-width: 860px;
   margin: 0 auto;
-  background: var(--card);
+  background: #ffffff;
+  color: #122033;
   padding: 28px;
+}
+
+.print-sheet h1,
+.print-sheet h2,
+.print-sheet h3,
+.print-sheet p,
+.print-sheet td,
+.print-sheet th,
+.print-sheet div,
+.print-sheet strong {
+  color: inherit;
+}
+
+.print-sheet table.data,
+.print-sheet table.data tr,
+.print-sheet table.data td,
+.print-sheet table.data th {
+  background: #ffffff;
+  color: #122033;
+  border-color: #d7e0ea;
 }
 
 .login-screen {
@@ -1050,5 +1071,9 @@ table.data td.part input { min-width: 110px; }
   .sidebar, .bottom-nav, .mobile-topbar, .no-print, .topbar .row { display: none !important; }
   .app-shell { display: block; }
   .main { padding: 0; }
-  body { background: var(--card); }
+  html, body, .print-sheet, .print-sheet table.data, .print-sheet table.data tr, .print-sheet table.data td, .print-sheet table.data th {
+    background: #ffffff !important;
+    color: #122033 !important;
+  }
+  .print-sheet h1 { color: #0A1B2E !important; }
 }
