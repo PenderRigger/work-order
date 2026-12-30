@@ -415,12 +415,23 @@ export function updateWorkOrder(
 ) {
   const current = getDb().prepare(`SELECT * FROM work_orders WHERE id = ?`).get(id) as WorkOrder | undefined;
   if (!current) return null;
-  const nextYardId = input.yard_id === undefined ? current.yard_id : input.yard_id;
-  const yard = nextYardId ? getYard(nextYardId) : null;
+  let nextYardId = input.yard_id === undefined ? current.yard_id : input.yard_id;
+  let yard = nextYardId ? getYard(nextYardId) : null;
   const nextLocation =
     input.location === undefined
       ? current.location
       : input.location;
+  if (input.location !== undefined && input.yard_id === undefined && yard) {
+    const yardText = yardLocationText(yard);
+    const typed = (nextLocation || "").trim();
+    if (typed !== yardText && typed !== yard.name) {
+      yard = null;
+      nextYardId = null;
+    }
+  }
+  if (input.yard_id && !yard) {
+    nextYardId = null;
+  }
   const resolvedLocation = (nextLocation || "").trim() || (yard ? yardLocationText(yard) : nextLocation);
   const locationChanged = (resolvedLocation || "") !== (current.location || "");
   getDb()

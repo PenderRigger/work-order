@@ -25,6 +25,10 @@ export function JobLocationField({
   const [open, setOpen] = useState(false);
   const [customerAddressMode, setCustomerAddressMode] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const editedRef = useRef(false);
+  const lastPrefillRef = useRef("");
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   useEffect(() => {
     if (selectedYard) setCustomerAddressMode(false);
@@ -37,6 +41,21 @@ export function JobLocationField({
     document.addEventListener("mousedown", onDocClick);
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
+
+  useEffect(() => {
+    if (!customerAddressMode || editedRef.current) return;
+    const prefill = customerAddressPrefill(customerAddress, boatLocation);
+    if (!prefill) return;
+    const current = (location || "").trim();
+    if (current === prefill) {
+      lastPrefillRef.current = prefill;
+      return;
+    }
+    if (!current || current === lastPrefillRef.current || current === (boatLocation || "").trim()) {
+      lastPrefillRef.current = prefill;
+      onChangeRef.current({ location: prefill, yard_id: null });
+    }
+  }, [boatLocation, customerAddress, customerAddressMode, location]);
 
   const buttonLabel = customerAddressMode
     ? "Add customer address"
@@ -65,10 +84,13 @@ export function JobLocationField({
             role="option"
             aria-selected={customerAddressMode}
             onClick={() => {
+              const prefill = customerAddressPrefill(customerAddress, boatLocation) || savedText;
+              editedRef.current = false;
+              lastPrefillRef.current = prefill;
               setCustomerAddressMode(true);
               setOpen(false);
               onChange({
-                location: customerAddressPrefill(customerAddress, boatLocation) || savedText,
+                location: prefill,
                 yard_id: null,
               });
             }}
@@ -114,6 +136,7 @@ export function JobLocationField({
           value={location}
           placeholder="Customer street address"
           onChange={(e) => {
+            editedRef.current = true;
             setCustomerAddressMode(true);
             onChange({ location: e.target.value, yard_id: null });
           }}

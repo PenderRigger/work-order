@@ -59,10 +59,16 @@ function NewWorkOrderForm() {
       setCustomerAddress("");
       return;
     }
-    api<{ boats: Boat[]; address?: string | null }>(`/api/customers/${form.customer_id}`).then((customer) => {
+    let cancelled = false;
+    const customerId = form.customer_id;
+    api<{ boats: Boat[]; address?: string | null }>(`/api/customers/${customerId}`).then((customer) => {
+      if (cancelled) return;
       setBoats(customer.boats);
       setCustomerAddress(customer.address || "");
     });
+    return () => {
+      cancelled = true;
+    };
   }, [form.customer_id]);
 
   return (
@@ -119,7 +125,7 @@ function NewWorkOrderForm() {
                 scheduled_date: form.scheduled_date,
                 due_date: form.due_date,
                 notes: form.notes,
-                location: form.location || (creatingCustomer ? newCustomer.address || newCustomer.boat_location : boats.find((boat) => String(boat.id) === form.boat_id)?.location) || "",
+                location: form.location || (creatingCustomer ? newCustomer.boat_location || newCustomer.address : boats.find((boat) => String(boat.id) === form.boat_id)?.location) || "",
                 yard_id: form.yard_id ? Number(form.yard_id) : null,
               }),
             });
@@ -135,7 +141,7 @@ function NewWorkOrderForm() {
           <select
             required
             value={form.customer_id}
-            onChange={(e) => setForm({ ...form, customer_id: e.target.value, boat_id: "" })}
+            onChange={(e) => setForm({ ...form, customer_id: e.target.value, boat_id: "", location: "", yard_id: "" })}
           >
             <option value="">Select customer</option>
             <option value={NEW_CUSTOMER}>New customer</option>
@@ -167,6 +173,7 @@ function NewWorkOrderForm() {
           </div>
         )}
         <JobLocationField
+          key={form.customer_id || "none"}
           yards={yards}
           location={form.location}
           yardId={form.yard_id ? Number(form.yard_id) : null}

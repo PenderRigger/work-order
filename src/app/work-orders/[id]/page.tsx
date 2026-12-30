@@ -308,6 +308,7 @@ export default function WorkOrderDetailPage() {
                     body: JSON.stringify({
                       boat_id: boatId,
                       location: job.location || party.boat_location || null,
+                      yard_id: job.location ? job.yard_id : null,
                     }),
                   });
                   setEditingParty(false);
@@ -357,41 +358,17 @@ export default function WorkOrderDetailPage() {
 
       <div className="card" style={{ marginTop: 14, marginBottom: 80 }}>
         <h3>Materials / line items</h3>
-        <div className="field">
-          <label>Search distributor catalog</label>
-          <input value={catalogQuery} onChange={(e) => setCatalogQuery(e.target.value)} placeholder="Part number, part name, brand, or distributor" />
-        </div>
-        {catalogHits.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="job-card"
-            style={{ width: "100%", textAlign: "left", cursor: "pointer" }}
-            onClick={async () => {
-              await addCatalogLine(item);
-              setCatalogQuery("");
-              setCatalogHits([]);
-            }}
-          >
-            <strong>{item.part_number || "No part #"}</strong> {item.description}
-            <div className="muted">{item.distributor} · {money(item.sell_price ?? item.list_price ?? 0)}</div>
-          </button>
-        ))}
         <div className="line-stack">
           {job.line_items.map((item) => (
             <div className="job-card" key={item.id}>
               <div className="line-grid">
                 <div className="field">
                   <label>Part #</label>
-                  <PartSearch
+                  <input
                     value={item.part_number || ""}
-                    onChange={(value) => setJob({ ...job, line_items: job.line_items.map((row) => row.id === item.id ? { ...row, part_number: value } : row) })}
-                    onPick={async (catalog) => {
-                      await addCatalogLine(catalog);
-                      await load();
-                    }}
-                    onBlur={async (value) => {
-                      setJob(await api(`/api/line-items/${item.id}`, { method: "PATCH", body: JSON.stringify({ part_number: value }) }));
+                    onChange={(e) => setJob({ ...job, line_items: job.line_items.map((row) => row.id === item.id ? { ...row, part_number: e.target.value } : row) })}
+                    onBlur={async (e) => {
+                      setJob(await api(`/api/line-items/${item.id}`, { method: "PATCH", body: JSON.stringify({ part_number: e.target.value }) }));
                     }}
                   />
                 </div>
@@ -427,7 +404,26 @@ export default function WorkOrderDetailPage() {
           }}
         >
           <h3>Add material</h3>
-          <p className="muted">Each saved material stays on its own line, the same way labor hours are logged.</p>
+          <div className="field">
+            <label>Search distributor catalog</label>
+            <input value={catalogQuery} onChange={(e) => setCatalogQuery(e.target.value)} placeholder="Part number, part name, brand, or distributor" />
+          </div>
+          {catalogHits.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="job-card"
+              style={{ width: "100%", textAlign: "left", cursor: "pointer" }}
+              onClick={async () => {
+                await addCatalogLine(item);
+                setCatalogQuery("");
+                setCatalogHits([]);
+              }}
+            >
+              <strong>{item.part_number || "No part #"}</strong> {item.description}
+              <div className="muted">{item.distributor} · {money(item.sell_price ?? item.list_price ?? 0)}</div>
+            </button>
+          ))}
           <div className="field">
             <label>Part #</label>
             <PartSearch
