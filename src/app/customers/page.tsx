@@ -23,6 +23,7 @@ export default function CustomersPage() {
     name: "",
     email: "",
     phone: "",
+    address: "",
     notes: "",
     boat_name: "",
     boat_type: "",
@@ -147,6 +148,7 @@ export default function CustomersPage() {
                   name: form.name,
                   email: form.email,
                   phone: form.phone,
+                  address: form.address,
                   notes: form.notes,
                 }),
               });
@@ -170,6 +172,7 @@ export default function CustomersPage() {
           <div className="field"><label>Customer name</label><input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
           <div className="field"><label>Email</label><input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
           <div className="field"><label>Phone</label><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+          <div className="field"><label>Address</label><input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
           <div className="field"><label>Boat name</label><input value={form.boat_name} onChange={(e) => setForm({ ...form, boat_name: e.target.value })} /></div>
           <div className="field"><label>Boat type</label><input value={form.boat_type} onChange={(e) => setForm({ ...form, boat_type: e.target.value })} /></div>
           <div className="field"><label>Boat location</label><input value={form.boat_location} onChange={(e) => setForm({ ...form, boat_location: e.target.value })} /></div>

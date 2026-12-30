@@ -28,6 +28,7 @@ export async function POST(request: Request) {
     email?: string;
     phone?: string;
     notes?: string;
+    address?: string;
     recordingId?: number | string | null;
     recording_id?: number | string | null;
     clientRequestId?: string | null;

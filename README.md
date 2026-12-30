@@ -7,9 +7,11 @@ This repository is source code only. Live customer records, the SQLite database,
 ## Features
 
 - Customers, boats, photos, and job files
+- Boatyards and marinas with contact, point-of-contact, and notes
 - Dated work orders with a color-coded status pipeline
-- Job locations, a map of nearby yards and longer travel, and Apple Maps / Google Maps directions
-- Materials, catalog lookup, labor hours, and a jobsite timer
+- Job locations from saved yards and marinas, or a customer address that stays on the work order only
+- A map of nearby yards and longer travel, and Apple Maps / Google Maps directions
+- Multiple material lines, catalog lookup, labor hours, and a jobsite timer
 - Distributor price-list import from `.xlsx`, `.xls`, and `.csv`
 - Google / Apple calendar subscription feed and one-click calendar actions
 - Excel export for offline data management

@@ -27,6 +27,7 @@ export async function POST(request: Request) {
     due_date?: string | null;
     notes?: string;
     location?: string | null;
+    yard_id?: number | null;
   }>(request);
   if (!body.customer_id) return badRequest("Customer is required");
   if (!body.title?.trim()) return badRequest("Title is required");

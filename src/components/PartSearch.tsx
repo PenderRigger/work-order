@@ -22,6 +22,7 @@ export function PartSearch({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(false);
   const skipSearch = useRef(false);
+  const skipBlur = useRef(false);
 
   useEffect(() => {
     if (!active) return;
@@ -60,6 +61,10 @@ export function PartSearch({
             setOpen(false);
             setActive(false);
           }, 150);
+          if (skipBlur.current) {
+            skipBlur.current = false;
+            return;
+          }
           onBlur?.(value);
         }}
       />
@@ -72,6 +77,7 @@ export function PartSearch({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 skipSearch.current = true;
+                skipBlur.current = true;
                 onPick(item);
                 setOpen(false);
                 setHits([]);

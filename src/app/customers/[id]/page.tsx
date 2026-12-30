@@ -74,6 +74,7 @@ export default function CustomerDetailPage() {
                   name: customer.name,
                   email: customer.email,
                   phone: customer.phone,
+                  address: customer.address,
                   notes: customer.notes,
                 }),
               });
@@ -84,6 +85,7 @@ export default function CustomerDetailPage() {
             <div className="field"><label>Name</label><input value={customer.name} onChange={(e) => setCustomer({ ...customer, name: e.target.value })} /></div>
             <div className="field"><label>Email</label><input value={customer.email || ""} onChange={(e) => setCustomer({ ...customer, email: e.target.value })} /></div>
             <div className="field"><label>Phone</label><input value={customer.phone || ""} onChange={(e) => setCustomer({ ...customer, phone: e.target.value })} /></div>
+            <div className="field"><label>Address</label><input value={customer.address || ""} onChange={(e) => setCustomer({ ...customer, address: e.target.value })} /></div>
             <div className="field"><label>Notes</label><textarea value={customer.notes || ""} onChange={(e) => setCustomer({ ...customer, notes: e.target.value })} /></div>
             <div className="row">
               <button className="btn" type="submit">Save customer</button>

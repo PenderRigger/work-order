@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { FilePanel } from "@/components/FilePanel";
+import { JobLocationField } from "@/components/JobLocationField";
 import { PartSearch } from "@/components/PartSearch";
 import { RecordingsPanel } from "@/components/RecordingsPanel";
-import { api, gmailCompose, mailtoEstimate } from "@/lib/client";
-import { digitsOnly, LINE_ITEM_STATES, money, todayISO } from "@/lib/format";
-import type { Boat, CatalogItem, Status, WorkOrderDetail } from "@/lib/types";
+import { api } from "@/lib/client";
+import { LINE_ITEM_STATES, money, todayISO } from "@/lib/format";
+import type { Boat, CatalogItem, Status, WorkOrderDetail, Yard } from "@/lib/types";
 
 export default function WorkOrderDetailPage() {
   const params = useParams<{ id: string }>();
@@ -16,6 +17,7 @@ export default function WorkOrderDetailPage() {
   const [job, setJob] = useState<WorkOrderDetail | null>(null);
   const [statuses, setStatuses] = useState<Status[]>([]);
   const [boats, setBoats] = useState<Boat[]>([]);
+  const [yards, setYards] = useState<Yard[]>([]);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
   const [editingParty, setEditingParty] = useState(false);
@@ -23,6 +25,7 @@ export default function WorkOrderDetailPage() {
     name: "",
     email: "",
     phone: "",
+    address: "",
     notes: "",
     boat_id: "",
     boat_name: "",
@@ -48,6 +51,7 @@ export default function WorkOrderDetailPage() {
       name: detail.customer.name,
       email: detail.customer.email || "",
       phone: detail.customer.phone || "",
+      address: detail.customer.address || "",
       notes: detail.customer.notes || "",
       boat_id: detail.boat ? String(detail.boat.id) : "",
       boat_name: detail.boat?.name || "",
@@ -59,6 +63,7 @@ export default function WorkOrderDetailPage() {
 
   useEffect(() => {
     api<Status[]>("/api/statuses").then(setStatuses);
+    api<Yard[]>("/api/yards").then(setYards).catch(() => setYards([]));
     api<Record<string, string>>("/api/settings").then((settings) => {
       setDefaultRate(settings.default_hourly_rate || "95");
       setLabor((current) => ({ ...current, hourly_rate: current.hourly_rate || settings.default_hourly_rate || "95" }));
@@ -110,19 +115,22 @@ export default function WorkOrderDetailPage() {
         notes: job.notes,
         boat_id: job.boat_id,
         location: job.location,
+        yard_id: job.yard_id,
       }),
     }));
     setSaved("Saved");
     window.setTimeout(() => setSaved(""), 1600);
   }
 
-  async function applyCatalogToLine(itemId: number, catalog: CatalogItem) {
-    setJob(await api<WorkOrderDetail>(`/api/line-items/${itemId}`, {
-      method: "PATCH",
+  async function addCatalogLine(catalog: CatalogItem) {
+    if (!job) return;
+    setJob(await api<WorkOrderDetail>(`/api/work-orders/${job.id}/line-items`, {
+      method: "POST",
       body: JSON.stringify({
         catalog_item_id: catalog.id,
         part_number: catalog.part_number,
         description: catalog.description || catalog.part_number || "Catalog part",
+        quantity: 1,
         unit_price: catalog.sell_price ?? catalog.list_price ?? catalog.cost ?? 0,
       }),
     }));
@@ -168,10 +176,6 @@ export default function WorkOrderDetailPage() {
       </div>
 
       <div className="row" style={{ marginBottom: 14 }}>
-        {job.customer.phone ? <a className="btn" href={`tel:${digitsOnly(job.customer.phone)}`}>Call</a> : null}
-        {job.customer.phone ? <a className="btn ghost" href={`sms:${digitsOnly(job.customer.phone)}`}>Text</a> : null}
-        <a className="btn ghost" href={mailtoEstimate({ email: job.customer.email, woNumber: job.wo_number, title: job.title, customer: job.customer.name, boat: job.boat?.name, scope: job.scope, total: money(job.totals.grandTotal) })}>Email</a>
-        <a className="btn ghost" href={gmailCompose({ email: job.customer.email, woNumber: job.wo_number, title: job.title, customer: job.customer.name, boat: job.boat?.name, scope: job.scope, total: money(job.totals.grandTotal) })} target="_blank">Gmail</a>
         <a className="btn gold" href={googleUrl} target="_blank">Add to Google Calendar</a>
         <a className="btn ghost" href={`/api/work-orders/${job.id}/ics`}>Download .ics</a>
         {appleMapsUrl ? <a className="btn gold" href={appleMapsUrl} target="_blank" rel="noreferrer">Apple Maps</a> : null}
@@ -204,14 +208,14 @@ export default function WorkOrderDetailPage() {
             </div>
             <div className="field"><label>Scheduled date</label><input type="date" value={job.scheduled_date || ""} onChange={(e) => setJob({ ...job, scheduled_date: e.target.value })} /></div>
             <div className="field"><label>Due date</label><input type="date" value={job.due_date || ""} onChange={(e) => setJob({ ...job, due_date: e.target.value })} /></div>
-            <div className="field">
-              <label>Job location</label>
-              <input
-                value={job.location || ""}
-                placeholder={job.boat?.location || "Harbor, yard, or town"}
-                onChange={(e) => setJob({ ...job, location: e.target.value })}
-              />
-            </div>
+            <JobLocationField
+              yards={yards}
+              location={job.location || ""}
+              yardId={job.yard_id}
+              customerAddress={job.customer.address}
+              boatLocation={job.boat?.location}
+              onChange={({ location, yard_id }) => setJob({ ...job, location, yard_id })}
+            />
             <div className="field"><label>Scope of work</label><textarea value={job.scope || ""} onChange={(e) => setJob({ ...job, scope: e.target.value })} /></div>
             <div className="field"><label>Internal notes</label><textarea value={job.notes || ""} onChange={(e) => setJob({ ...job, notes: e.target.value })} /></div>
             <div className="field"><label>Tax rate % (materials only, labor is not taxed)</label><input type="number" step="0.01" value={job.tax_rate ?? 0} onChange={(e) => setJob({ ...job, tax_rate: Number(e.target.value) })} /></div>
@@ -251,6 +255,7 @@ export default function WorkOrderDetailPage() {
                   <strong>{job.customer.name}</strong>
                   <span>{job.customer.phone}</span>
                   <span>{job.customer.email}</span>
+                  {job.customer.address ? <span>{job.customer.address}</span> : null}
                 </Link>
                 {job.boat ? (
                   <>
@@ -269,6 +274,7 @@ export default function WorkOrderDetailPage() {
                       name: party.name,
                       email: party.email,
                       phone: party.phone,
+                      address: party.address,
                       notes: party.notes,
                     }),
                   });
@@ -311,6 +317,7 @@ export default function WorkOrderDetailPage() {
                 <div className="field"><label>Customer name</label><input value={party.name} onChange={(e) => setParty({ ...party, name: e.target.value })} /></div>
                 <div className="field"><label>Email</label><input value={party.email} onChange={(e) => setParty({ ...party, email: e.target.value })} /></div>
                 <div className="field"><label>Phone</label><input value={party.phone} onChange={(e) => setParty({ ...party, phone: e.target.value })} /></div>
+                <div className="field"><label>Customer address</label><input value={party.address} onChange={(e) => setParty({ ...party, address: e.target.value })} /></div>
                 <div className="field"><label>Customer notes</label><textarea value={party.notes} onChange={(e) => setParty({ ...party, notes: e.target.value })} /></div>
                 <div className="field">
                   <label>Boat on this job</label>
@@ -361,16 +368,7 @@ export default function WorkOrderDetailPage() {
             className="job-card"
             style={{ width: "100%", textAlign: "left", cursor: "pointer" }}
             onClick={async () => {
-              setJob(await api<WorkOrderDetail>(`/api/work-orders/${job.id}/line-items`, {
-                method: "POST",
-                body: JSON.stringify({
-                  catalog_item_id: item.id,
-                  part_number: item.part_number,
-                  description: item.description,
-                  quantity: 1,
-                  unit_price: item.sell_price ?? item.list_price ?? item.cost ?? 0,
-                }),
-              }));
+              await addCatalogLine(item);
               setCatalogQuery("");
               setCatalogHits([]);
             }}
@@ -388,7 +386,10 @@ export default function WorkOrderDetailPage() {
                   <PartSearch
                     value={item.part_number || ""}
                     onChange={(value) => setJob({ ...job, line_items: job.line_items.map((row) => row.id === item.id ? { ...row, part_number: value } : row) })}
-                    onPick={(catalog) => applyCatalogToLine(item.id, catalog)}
+                    onPick={async (catalog) => {
+                      await addCatalogLine(catalog);
+                      await load();
+                    }}
                     onBlur={async (value) => {
                       setJob(await api(`/api/line-items/${item.id}`, { method: "PATCH", body: JSON.stringify({ part_number: value }) }));
                     }}
@@ -411,7 +412,6 @@ export default function WorkOrderDetailPage() {
           ))}
         </div>
         <form
-          className="inline-form"
           onSubmit={async (e) => {
             e.preventDefault();
             setJob(await api(`/api/work-orders/${job.id}/line-items`, {
@@ -426,6 +426,8 @@ export default function WorkOrderDetailPage() {
             setCustomItem({ part_number: "", description: "", quantity: "1", unit_price: "0" });
           }}
         >
+          <h3>Add material</h3>
+          <p className="muted">Each saved material stays on its own line, the same way labor hours are logged.</p>
           <div className="field">
             <label>Part #</label>
             <PartSearch
@@ -435,7 +437,7 @@ export default function WorkOrderDetailPage() {
                 setCustomItem({
                   ...customItem,
                   part_number: catalog.part_number || "",
-                  description: catalog.description || "",
+                  description: catalog.description || catalog.part_number || "",
                   unit_price: String(catalog.sell_price ?? catalog.list_price ?? catalog.cost ?? 0),
                 })
               }
@@ -444,7 +446,7 @@ export default function WorkOrderDetailPage() {
           <div className="field"><label>Description</label><input required placeholder="Custom item description" value={customItem.description} onChange={(e) => setCustomItem({ ...customItem, description: e.target.value })} /></div>
           <div className="field"><label>Qty</label><input type="number" step="0.01" value={customItem.quantity} onChange={(e) => setCustomItem({ ...customItem, quantity: e.target.value })} /></div>
           <div className="field"><label>Price</label><input type="number" step="0.01" value={customItem.unit_price} onChange={(e) => setCustomItem({ ...customItem, unit_price: e.target.value })} /></div>
-          <button className="btn gold" type="submit">Add custom item</button>
+          <button className="btn gold" type="submit">Add material</button>
         </form>
       </div>
 
