@@ -66,6 +66,7 @@ function createSchema(db: Database.Database) {
       name TEXT NOT NULL,
       email TEXT,
       phone TEXT,
+      address TEXT,
       notes TEXT,
       is_sample INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
@@ -96,7 +97,26 @@ function createSchema(db: Database.Database) {
       due_date TEXT,
       tax_rate REAL,
       notes TEXT,
+      location TEXT,
+      yard_id INTEGER,
       is_sample INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS yards (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'boatyard',
+      address TEXT,
+      phone TEXT,
+      email TEXT,
+      website TEXT,
+      poc_name TEXT,
+      poc_role TEXT,
+      poc_phone TEXT,
+      poc_email TEXT,
+      notes TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -214,6 +234,7 @@ function createSchema(db: Database.Database) {
       archived_at TEXT
     );
 
+    CREATE INDEX IF NOT EXISTS idx_yards_name ON yards(name);
     CREATE INDEX IF NOT EXISTS idx_recordings_status ON recordings(status);
     CREATE INDEX IF NOT EXISTS idx_recordings_customer ON recordings(customer_id);
     CREATE INDEX IF NOT EXISTS idx_recordings_wo ON recordings(work_order_id);
@@ -234,7 +255,29 @@ function migrateSchema(db: Database.Database) {
   ensureColumn(db, "work_orders", "location", "TEXT");
   ensureColumn(db, "work_orders", "latitude", "REAL");
   ensureColumn(db, "work_orders", "longitude", "REAL");
+  ensureColumn(db, "work_orders", "yard_id", "INTEGER");
+  ensureColumn(db, "customers", "address", "TEXT");
   ensureColumn(db, "recordings", "action_items", "TEXT");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS yards (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'boatyard',
+      address TEXT,
+      phone TEXT,
+      email TEXT,
+      website TEXT,
+      poc_name TEXT,
+      poc_role TEXT,
+      poc_phone TEXT,
+      poc_email TEXT,
+      notes TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_yards_name ON yards(name);
+    CREATE INDEX IF NOT EXISTS idx_wo_yard ON work_orders(yard_id);
+  `);
   db.exec(`
     CREATE TABLE IF NOT EXISTS customer_create_requests (
       request_id TEXT PRIMARY KEY,

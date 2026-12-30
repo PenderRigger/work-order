@@ -400,6 +400,49 @@ table.data td.part input { min-width: 110px; }
   .inline-form { grid-template-columns: 1fr; }
 }
 
+.job-location-field {
+  position: relative;
+}
+
+.job-location-toggle {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--input);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.job-location-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(10, 27, 46, 0.12);
+  z-index: 40;
+  max-height: 280px;
+  overflow: auto;
+}
+
+.job-location-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: var(--card);
+  color: var(--ink);
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.job-location-menu button:hover { background: var(--hover); }
+
 .part-search {
   position: relative;
 }
@@ -717,7 +760,7 @@ table.data td.part input { min-width: 110px; }
   .split { grid-template-columns: 1fr; }
   .bottom-nav {
     display: grid;
-    grid-template-columns: repeat(9, 1fr);
+    grid-template-columns: repeat(10, 1fr);
     position: fixed;
     left: 0;
     right: 0;

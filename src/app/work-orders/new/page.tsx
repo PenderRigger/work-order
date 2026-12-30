@@ -2,8 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { JobLocationField } from "@/components/JobLocationField";
 import { api } from "@/lib/client";
-import type { Boat, Status } from "@/lib/types";
+import type { Boat, Status, Yard } from "@/lib/types";
 
 type CustomerOption = { id: number; name: string };
 
@@ -14,6 +15,8 @@ function NewWorkOrderForm() {
   const search = useSearchParams();
   const [customers, setCustomers] = useState<CustomerOption[]>([]);
   const [boats, setBoats] = useState<Boat[]>([]);
+  const [yards, setYards] = useState<Yard[]>([]);
+  const [customerAddress, setCustomerAddress] = useState("");
   const [statuses, setStatuses] = useState<Status[]>([]);
   const [form, setForm] = useState({
     customer_id: search.get("customerId") || "",
@@ -25,11 +28,13 @@ function NewWorkOrderForm() {
     due_date: "",
     notes: "",
     location: "",
+    yard_id: "" as string,
   });
   const [newCustomer, setNewCustomer] = useState({
     name: "",
     email: "",
     phone: "",
+    address: "",
     notes: "",
     boat_name: "",
     boat_type: "",
@@ -40,6 +45,7 @@ function NewWorkOrderForm() {
 
   useEffect(() => {
     api<CustomerOption[]>("/api/customers").then(setCustomers);
+    api<Yard[]>("/api/yards").then(setYards).catch(() => setYards([]));
     api<Status[]>("/api/statuses").then((rows) => {
       setStatuses(rows);
       const lead = rows.find((row) => row.slug === "lead");
@@ -50,9 +56,19 @@ function NewWorkOrderForm() {
   useEffect(() => {
     if (!form.customer_id || form.customer_id === NEW_CUSTOMER) {
       setBoats([]);
+      setCustomerAddress("");
       return;
     }
-    api<{ boats: Boat[] }>(`/api/customers/${form.customer_id}`).then((customer) => setBoats(customer.boats));
+    let cancelled = false;
+    const customerId = form.customer_id;
+    api<{ boats: Boat[]; address?: string | null }>(`/api/customers/${customerId}`).then((customer) => {
+      if (cancelled) return;
+      setBoats(customer.boats);
+      setCustomerAddress(customer.address || "");
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [form.customer_id]);
 
   return (
@@ -79,6 +95,7 @@ function NewWorkOrderForm() {
                   name: newCustomer.name,
                   email: newCustomer.email,
                   phone: newCustomer.phone,
+                  address: newCustomer.address,
                   notes: newCustomer.notes,
                 }),
               });
@@ -108,7 +125,8 @@ function NewWorkOrderForm() {
                 scheduled_date: form.scheduled_date,
                 due_date: form.due_date,
                 notes: form.notes,
-                location: form.location || (creatingCustomer ? newCustomer.boat_location : boats.find((boat) => String(boat.id) === form.boat_id)?.location) || "",
+                location: form.location || (creatingCustomer ? newCustomer.boat_location || newCustomer.address : boats.find((boat) => String(boat.id) === form.boat_id)?.location) || "",
+                yard_id: form.yard_id ? Number(form.yard_id) : null,
               }),
             });
             router.push(`/work-orders/${created.id}`);
@@ -123,7 +141,7 @@ function NewWorkOrderForm() {
           <select
             required
             value={form.customer_id}
-            onChange={(e) => setForm({ ...form, customer_id: e.target.value, boat_id: "" })}
+            onChange={(e) => setForm({ ...form, customer_id: e.target.value, boat_id: "", location: "", yard_id: "" })}
           >
             <option value="">Select customer</option>
             <option value={NEW_CUSTOMER}>New customer</option>
@@ -137,6 +155,7 @@ function NewWorkOrderForm() {
             <div className="field"><label>Customer name</label><input required value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} /></div>
             <div className="field"><label>Email</label><input type="email" value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} /></div>
             <div className="field"><label>Phone</label><input value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} /></div>
+            <div className="field"><label>Customer address</label><input value={newCustomer.address} onChange={(e) => setNewCustomer({ ...newCustomer, address: e.target.value })} /></div>
             <div className="field"><label>Boat name</label><input value={newCustomer.boat_name} onChange={(e) => setNewCustomer({ ...newCustomer, boat_name: e.target.value })} /></div>
             <div className="field"><label>Boat type</label><input value={newCustomer.boat_type} onChange={(e) => setNewCustomer({ ...newCustomer, boat_type: e.target.value })} /></div>
             <div className="field"><label>Boat location</label><input value={newCustomer.boat_location} onChange={(e) => setNewCustomer({ ...newCustomer, boat_location: e.target.value })} /></div>
@@ -153,14 +172,15 @@ function NewWorkOrderForm() {
             </select>
           </div>
         )}
-        <div className="field">
-          <label>Job location</label>
-          <input
-            value={form.location}
-            placeholder="Harbor, yard, or town"
-            onChange={(e) => setForm({ ...form, location: e.target.value })}
-          />
-        </div>
+        <JobLocationField
+          key={form.customer_id || "none"}
+          yards={yards}
+          location={form.location}
+          yardId={form.yard_id ? Number(form.yard_id) : null}
+          customerAddress={creatingCustomer ? newCustomer.address : customerAddress}
+          boatLocation={creatingCustomer ? newCustomer.boat_location : boats.find((boat) => String(boat.id) === form.boat_id)?.location}
+          onChange={({ location, yard_id }) => setForm({ ...form, location, yard_id: yard_id ? String(yard_id) : "" })}
+        />
         <div className="field"><label>Title</label><input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
         <div className="field"><label>Scope of work</label><textarea value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })} /></div>
         <div className="field">

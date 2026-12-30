@@ -14,6 +14,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     unit_price?: number;
     state?: string;
   }>(request);
-  if (!body.description?.trim()) return badRequest("Description is required");
-  return json(addLineItem(id, { ...body, description: body.description }), 201);
+  const description = body.description?.trim() || body.part_number?.trim() || "";
+  if (!description) return badRequest("Description is required");
+  return json(addLineItem(id, { ...body, description }), 201);
 }

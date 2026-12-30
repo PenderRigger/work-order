@@ -55,8 +55,8 @@ export function restoreSampleData(db: Database.Database) {
   );
   const insertWO = db.prepare(
     `INSERT INTO work_orders
-      (wo_number, customer_id, boat_id, title, scope, status_id, date_created, scheduled_date, due_date, tax_rate, notes, is_sample, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+      (wo_number, customer_id, boat_id, title, scope, status_id, date_created, scheduled_date, due_date, tax_rate, notes, location, is_sample, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
   );
   const insertItem = db.prepare(
     `INSERT INTO line_items (work_order_id, catalog_item_id, part_number, description, quantity, unit_price, state, sort_order)
@@ -157,6 +157,7 @@ export function restoreSampleData(db: Database.Database) {
     "2026-12-30",
     0,
     "Estimate sent 12/17. Waiting to hear back on the davit hardware package.",
+    "Camden Harbor, Slip B-12",
     ts,
     ts
   );
@@ -193,6 +194,7 @@ export function restoreSampleData(db: Database.Database) {
     "2026-12-24",
     0,
     "Yard access confirmed. Bring mast steps and a camera.",
+    "Rockland Town Landing, Yard row C",
     ts,
     ts
   );
@@ -238,6 +240,7 @@ export function restoreSampleData(db: Database.Database) {
     "2027-01-08",
     0,
     "Estimate emailed 12/19. Sail is in the loft.",
+    "Harborview Yacht Club, Mooring 18",
     ts,
     ts
   );

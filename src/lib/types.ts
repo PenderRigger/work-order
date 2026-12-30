@@ -14,8 +14,28 @@ export type Customer = {
   name: string;
   email: string | null;
   phone: string | null;
+  address: string | null;
   notes: string | null;
   is_sample: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type YardKind = "boatyard" | "marina";
+
+export type Yard = {
+  id: number;
+  name: string;
+  kind: YardKind | string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  poc_name: string | null;
+  poc_role: string | null;
+  poc_phone: string | null;
+  poc_email: string | null;
+  notes: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -45,6 +65,7 @@ export type WorkOrder = {
   tax_rate: number | null;
   notes: string | null;
   location: string | null;
+  yard_id: number | null;
   latitude: number | null;
   longitude: number | null;
   is_sample: number;
@@ -169,6 +190,7 @@ export type WorkOrderTotals = {
 export type WorkOrderDetail = WorkOrder & {
   customer: Customer;
   boat: Boat | null;
+  yard: Yard | null;
   status: Status;
   line_items: LineItem[];
   labor_entries: LaborEntry[];

@@ -13,6 +13,7 @@ import type {
   StoredFile,
   WorkOrder,
   WorkOrderDetail,
+  Yard,
 } from "./types";
 import type { CalendarJob } from "./ics";
 
@@ -84,36 +85,146 @@ export function rememberCustomerCreateRequest(requestId: string, customerId: num
     .run(requestId, customerId, nowISO());
 }
 
-export function createCustomer(input: { name: string; email?: string; phone?: string; notes?: string }) {
+export function createCustomer(input: { name: string; email?: string; phone?: string; address?: string; notes?: string }) {
   const ts = nowISO();
   const result = getDb()
     .prepare(
-      `INSERT INTO customers (name, email, phone, notes, is_sample, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 0, ?, ?)`
+      `INSERT INTO customers (name, email, phone, address, notes, is_sample, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?)`
     )
-    .run(input.name.trim(), input.email || null, input.phone || null, input.notes || null, ts, ts);
+    .run(input.name.trim(), input.email || null, input.phone || null, input.address || null, input.notes || null, ts, ts);
   return getCustomer(Number(result.lastInsertRowid));
 }
 
 export function updateCustomer(
   id: number,
-  input: { name?: string; email?: string; phone?: string; notes?: string }
+  input: { name?: string; email?: string; phone?: string; address?: string; notes?: string }
 ) {
   const current = getDb().prepare(`SELECT * FROM customers WHERE id = ?`).get(id) as Customer | undefined;
   if (!current) return null;
   getDb()
     .prepare(
-      `UPDATE customers SET name = ?, email = ?, phone = ?, notes = ?, is_sample = 0, updated_at = ? WHERE id = ?`
+      `UPDATE customers SET name = ?, email = ?, phone = ?, address = ?, notes = ?, is_sample = 0, updated_at = ? WHERE id = ?`
     )
     .run(
       input.name ?? current.name,
       input.email ?? current.email,
       input.phone ?? current.phone,
+      input.address === undefined ? current.address : input.address || null,
       input.notes ?? current.notes,
       nowISO(),
       id
     );
   return getCustomer(id);
+}
+
+export function yardLocationText(yard: Pick<Yard, "name" | "address">) {
+  const address = yard.address?.trim();
+  return address ? `${yard.name}, ${address}` : yard.name;
+}
+
+export function listYards() {
+  return getDb()
+    .prepare(`SELECT * FROM yards ORDER BY name COLLATE NOCASE, id`)
+    .all() as Yard[];
+}
+
+export function getYard(id: number) {
+  return (getDb().prepare(`SELECT * FROM yards WHERE id = ?`).get(id) as Yard | undefined) ?? null;
+}
+
+function cleanYardKind(value: string | undefined) {
+  return value === "marina" ? "marina" : "boatyard";
+}
+
+export function createYard(input: {
+  name: string;
+  kind?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+  poc_name?: string;
+  poc_role?: string;
+  poc_phone?: string;
+  poc_email?: string;
+  notes?: string;
+}) {
+  const ts = nowISO();
+  const result = getDb()
+    .prepare(
+      `INSERT INTO yards
+        (name, kind, address, phone, email, website, poc_name, poc_role, poc_phone, poc_email, notes, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      input.name.trim(),
+      cleanYardKind(input.kind),
+      input.address?.trim() || null,
+      input.phone?.trim() || null,
+      input.email?.trim() || null,
+      input.website?.trim() || null,
+      input.poc_name?.trim() || null,
+      input.poc_role?.trim() || null,
+      input.poc_phone?.trim() || null,
+      input.poc_email?.trim() || null,
+      input.notes?.trim() || null,
+      ts,
+      ts
+    );
+  return getYard(Number(result.lastInsertRowid));
+}
+
+export function updateYard(
+  id: number,
+  input: Partial<{
+    name: string;
+    kind: string;
+    address: string | null;
+    phone: string | null;
+    email: string | null;
+    website: string | null;
+    poc_name: string | null;
+    poc_role: string | null;
+    poc_phone: string | null;
+    poc_email: string | null;
+    notes: string | null;
+  }>
+) {
+  const current = getYard(id);
+  if (!current) return null;
+  getDb()
+    .prepare(
+      `UPDATE yards SET
+        name = ?, kind = ?, address = ?, phone = ?, email = ?, website = ?,
+        poc_name = ?, poc_role = ?, poc_phone = ?, poc_email = ?, notes = ?, updated_at = ?
+       WHERE id = ?`
+    )
+    .run(
+      input.name?.trim() || current.name,
+      input.kind === undefined ? current.kind : cleanYardKind(input.kind),
+      input.address === undefined ? current.address : input.address?.trim() || null,
+      input.phone === undefined ? current.phone : input.phone?.trim() || null,
+      input.email === undefined ? current.email : input.email?.trim() || null,
+      input.website === undefined ? current.website : input.website?.trim() || null,
+      input.poc_name === undefined ? current.poc_name : input.poc_name?.trim() || null,
+      input.poc_role === undefined ? current.poc_role : input.poc_role?.trim() || null,
+      input.poc_phone === undefined ? current.poc_phone : input.poc_phone?.trim() || null,
+      input.poc_email === undefined ? current.poc_email : input.poc_email?.trim() || null,
+      input.notes === undefined ? current.notes : input.notes?.trim() || null,
+      nowISO(),
+      id
+    );
+  return getYard(id);
+}
+
+export function deleteYard(id: number) {
+  const db = getDb();
+  const tx = db.transaction(() => {
+    db.prepare(`UPDATE work_orders SET yard_id = NULL WHERE yard_id = ?`).run(id);
+    db.prepare(`DELETE FROM yards WHERE id = ?`).run(id);
+  });
+  tx();
 }
 
 export function deleteCustomer(id: number) {
@@ -213,6 +324,7 @@ export function getWorkOrder(id: number): WorkOrderDetail | null {
   const boat = job.boat_id
     ? ((getDb().prepare(`SELECT * FROM boats WHERE id = ?`).get(job.boat_id) as Boat | undefined) ?? null)
     : null;
+  const yard = job.yard_id ? getYard(job.yard_id) : null;
   const status = getDb().prepare(`SELECT * FROM statuses WHERE id = ?`).get(job.status_id) as Status;
   const line_items = getDb()
     .prepare(`SELECT * FROM line_items WHERE work_order_id = ? ORDER BY sort_order, id`)
@@ -228,6 +340,7 @@ export function getWorkOrder(id: number): WorkOrderDetail | null {
     ...job,
     customer,
     boat,
+    yard,
     status,
     line_items,
     labor_entries,
@@ -246,6 +359,7 @@ export function createWorkOrder(input: {
   due_date?: string | null;
   notes?: string;
   location?: string | null;
+  yard_id?: number | null;
 }) {
   const ts = nowISO();
   const statusId =
@@ -254,12 +368,13 @@ export function createWorkOrder(input: {
   const boatLocation = input.boat_id
     ? ((getDb().prepare(`SELECT location FROM boats WHERE id = ?`).get(input.boat_id) as { location: string | null } | undefined)?.location ?? null)
     : null;
-  const location = input.location?.trim() || boatLocation || null;
+  const yard = input.yard_id ? getYard(input.yard_id) : null;
+  const location = input.location?.trim() || (yard ? yardLocationText(yard) : "") || boatLocation || null;
   const result = getDb()
     .prepare(
       `INSERT INTO work_orders
-        (wo_number, customer_id, boat_id, title, scope, status_id, date_created, scheduled_date, due_date, tax_rate, notes, location, is_sample, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+        (wo_number, customer_id, boat_id, title, scope, status_id, date_created, scheduled_date, due_date, tax_rate, notes, location, yard_id, is_sample, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
     )
     .run(
       nextWorkOrderNumber(),
@@ -274,6 +389,7 @@ export function createWorkOrder(input: {
       Number(getSetting("default_tax_rate", "5.3")),
       input.notes || null,
       location,
+      yard?.id ?? null,
       ts,
       ts
     );
@@ -294,17 +410,35 @@ export function updateWorkOrder(
     notes: string | null;
     date_created: string;
     location: string | null;
+    yard_id: number | null;
   }>
 ) {
   const current = getDb().prepare(`SELECT * FROM work_orders WHERE id = ?`).get(id) as WorkOrder | undefined;
   if (!current) return null;
-  const nextLocation = input.location === undefined ? current.location : input.location;
-  const locationChanged = (nextLocation || "") !== (current.location || "");
+  let nextYardId = input.yard_id === undefined ? current.yard_id : input.yard_id;
+  let yard = nextYardId ? getYard(nextYardId) : null;
+  const nextLocation =
+    input.location === undefined
+      ? current.location
+      : input.location;
+  if (input.location !== undefined && input.yard_id === undefined && yard) {
+    const yardText = yardLocationText(yard);
+    const typed = (nextLocation || "").trim();
+    if (typed !== yardText && typed !== yard.name) {
+      yard = null;
+      nextYardId = null;
+    }
+  }
+  if (input.yard_id && !yard) {
+    nextYardId = null;
+  }
+  const resolvedLocation = (nextLocation || "").trim() || (yard ? yardLocationText(yard) : nextLocation);
+  const locationChanged = (resolvedLocation || "") !== (current.location || "");
   getDb()
     .prepare(
       `UPDATE work_orders SET
         customer_id = ?, boat_id = ?, title = ?, scope = ?, status_id = ?, date_created = ?,
-        scheduled_date = ?, due_date = ?, tax_rate = ?, notes = ?, location = ?,
+        scheduled_date = ?, due_date = ?, tax_rate = ?, notes = ?, location = ?, yard_id = ?,
         latitude = ?, longitude = ?, is_sample = 0, updated_at = ?
        WHERE id = ?`
     )
@@ -319,7 +453,8 @@ export function updateWorkOrder(
       input.due_date === undefined ? current.due_date : input.due_date,
       input.tax_rate === undefined ? current.tax_rate : input.tax_rate,
       input.notes === undefined ? current.notes : input.notes,
-      nextLocation,
+      resolvedLocation,
+      yard?.id ?? null,
       locationChanged ? null : current.latitude,
       locationChanged ? null : current.longitude,
       nowISO(),
@@ -408,6 +543,7 @@ export function addLineItem(
     state?: string;
   }
 ) {
+  const description = input.description.trim() || input.part_number?.trim() || "Catalog part";
   const max = getDb()
     .prepare(`SELECT COALESCE(MAX(sort_order), 0) as n FROM line_items WHERE work_order_id = ?`)
     .get(workOrderId) as { n: number };
@@ -420,7 +556,7 @@ export function addLineItem(
       workOrderId,
       input.catalog_item_id || null,
       input.part_number || null,
-      input.description,
+      description,
       input.quantity ?? 1,
       input.unit_price ?? 0,
       input.state || "to_be_used",

@@ -12,6 +12,7 @@ type CustomerForm = {
   name: string;
   email: string;
   phone: string;
+  address: string;
   notes: string;
   boat_name: string;
   boat_type: string;
@@ -29,6 +30,7 @@ const EMPTY_FORM: CustomerForm = {
   name: "",
   email: "",
   phone: "",
+  address: "",
   notes: "",
   boat_name: "",
   boat_type: "",
@@ -160,6 +162,7 @@ export default function NewCustomerPage() {
         name: form.name,
         email: form.email,
         phone: form.phone,
+        address: form.address,
         notes: form.notes,
         recordingId: linkId || undefined,
         clientRequestId: requestId,
@@ -313,6 +316,7 @@ export default function NewCustomerPage() {
         <div className="field"><label htmlFor="new-customer-name">Customer name</label><input id="new-customer-name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} disabled={Boolean(createdCustomerId)} /></div>
         <div className="field"><label htmlFor="new-customer-email">Email</label><input id="new-customer-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} disabled={Boolean(createdCustomerId)} /></div>
         <div className="field"><label htmlFor="new-customer-phone">Phone</label><input id="new-customer-phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} disabled={Boolean(createdCustomerId)} /></div>
+        <div className="field"><label htmlFor="new-customer-address">Address</label><input id="new-customer-address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} disabled={Boolean(createdCustomerId)} /></div>
         <div className="field"><label htmlFor="new-customer-boat-name">Boat name</label><input id="new-customer-boat-name" value={form.boat_name} onChange={(e) => setForm({ ...form, boat_name: e.target.value })} /></div>
         <div className="field"><label htmlFor="new-customer-boat-type">Boat type</label><input id="new-customer-boat-type" value={form.boat_type} onChange={(e) => setForm({ ...form, boat_type: e.target.value })} /></div>
         <div className="field"><label htmlFor="new-customer-boat-location">Boat location</label><input id="new-customer-boat-location" value={form.boat_location} onChange={(e) => setForm({ ...form, boat_location: e.target.value })} /></div>
