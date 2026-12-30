@@ -388,6 +388,34 @@ export default function WorkOrderDetailPage() {
             </div>
           ))}
         </div>
+        <h3>Add material</h3>
+        <div className="field">
+          <label>Search distributor catalog</label>
+          <input
+            value={catalogQuery}
+            onChange={(e) => setCatalogQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.preventDefault();
+            }}
+            placeholder="Part number, part name, brand, or distributor"
+          />
+        </div>
+        {catalogHits.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className="job-card"
+            style={{ width: "100%", textAlign: "left", cursor: "pointer" }}
+            onClick={async () => {
+              await addCatalogLine(item);
+              setCatalogQuery("");
+              setCatalogHits([]);
+            }}
+          >
+            <strong>{item.part_number || "No part #"}</strong> {item.description}
+            <div className="muted">{item.distributor} · {money(item.sell_price ?? item.list_price ?? 0)}</div>
+          </button>
+        ))}
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -403,27 +431,6 @@ export default function WorkOrderDetailPage() {
             setCustomItem({ part_number: "", description: "", quantity: "1", unit_price: "0" });
           }}
         >
-          <h3>Add material</h3>
-          <div className="field">
-            <label>Search distributor catalog</label>
-            <input value={catalogQuery} onChange={(e) => setCatalogQuery(e.target.value)} placeholder="Part number, part name, brand, or distributor" />
-          </div>
-          {catalogHits.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="job-card"
-              style={{ width: "100%", textAlign: "left", cursor: "pointer" }}
-              onClick={async () => {
-                await addCatalogLine(item);
-                setCatalogQuery("");
-                setCatalogHits([]);
-              }}
-            >
-              <strong>{item.part_number || "No part #"}</strong> {item.description}
-              <div className="muted">{item.distributor} · {money(item.sell_price ?? item.list_price ?? 0)}</div>
-            </button>
-          ))}
           <div className="field">
             <label>Part #</label>
             <PartSearch
