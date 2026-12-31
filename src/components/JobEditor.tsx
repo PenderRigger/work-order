@@ -55,8 +55,6 @@ export function JobEditor({ kind }: { kind: "work_order" | "estimate" }) {
     const detail = await api<WorkOrderDetail>(`${apiBase}/${params.id}`);
     setJob(detail);
     setLabor((current) => ({ ...current, hourly_rate: current.hourly_rate || String(detail.labor_entries[0]?.hourly_rate || defaultRate) }));
-    const customer = await api<{ boats: Boat[] }>(`/api/customers/${detail.customer.id}`);
-    setBoats(customer.boats);
     setParty({
       name: detail.customer.name,
       email: detail.customer.email || "",
@@ -69,6 +67,8 @@ export function JobEditor({ kind }: { kind: "work_order" | "estimate" }) {
       boat_location: detail.boat?.location || "",
       boat_notes: detail.boat?.notes || "",
     });
+    const customer = await api<{ boats: Boat[] }>(`/api/customers/${detail.customer.id}`);
+    setBoats(customer.boats);
   }
 
   useEffect(() => {
@@ -190,6 +190,7 @@ export function JobEditor({ kind }: { kind: "work_order" | "estimate" }) {
             <p className="muted">Approved as <Link href={`/work-orders/${job.converted_work_order_id}`}>{job.converted_work_order_number || "work order"}</Link></p>
           ) : null}
           {approveError ? <p style={{ color: "var(--danger)" }}>{approveError}</p> : null}
+          {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}
         </div>
         <div className="row">
           {estimate ? (

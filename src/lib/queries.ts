@@ -587,12 +587,23 @@ export function customerBoatLocations(customerId: number) {
 
 export function deleteWorkOrder(id: number) {
   const db = getDb();
+  const current = db.prepare(`SELECT kind, source_estimate_id FROM work_orders WHERE id = ?`).get(id) as
+    | { kind: string | null; source_estimate_id: number | null }
+    | undefined;
+  if (current?.source_estimate_id) {
+    db.prepare(`UPDATE recordings SET work_order_id = ?, updated_at = ? WHERE work_order_id = ?`).run(
+      current.source_estimate_id,
+      nowISO(),
+      id
+    );
+  } else {
+    unlinkRecordingsForWorkOrder(id);
+  }
   db.prepare(`UPDATE work_orders SET source_estimate_id = NULL WHERE source_estimate_id = ?`).run(id);
   db.prepare(`UPDATE work_orders SET converted_work_order_id = NULL WHERE converted_work_order_id = ?`).run(id);
   db.prepare(`DELETE FROM files WHERE work_order_id = ?`).run(id);
   db.prepare(`DELETE FROM line_items WHERE work_order_id = ?`).run(id);
   db.prepare(`DELETE FROM labor_entries WHERE work_order_id = ?`).run(id);
-  unlinkRecordingsForWorkOrder(id);
   db.prepare(`DELETE FROM work_orders WHERE id = ?`).run(id);
 }
 

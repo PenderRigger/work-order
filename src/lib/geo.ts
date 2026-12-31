@@ -111,11 +111,14 @@ function resultState(hit: NominatimHit): string | null {
 }
 
 function looksLikeSlip(part: string) {
+  if (/\b(st|street|rd|road|dr|drive|ln|lane|ave|avenue|blvd|hwy|highway|way|ct|court|pkwy|pike|pl|place|cir|circle|trl|trail)\b/i.test(part)) {
+    return false;
+  }
   return /\b(slip|dock|berth|mooring|pier|row)\b/i.test(part);
 }
 
 function looksLikeStreet(part: string) {
-  if (looksLikeSlip(part) && !/\d+\s+[A-Za-z]/.test(part)) return false;
+  if (looksLikeSlip(part)) return false;
   return /\d/.test(part) || /\b(st|street|rd|road|dr|drive|ln|lane|ave|avenue|blvd|hwy|highway|way|ct|court|pkwy|pike|pl|place|cir|circle|trl|trail)\b/i.test(part);
 }
 
@@ -226,6 +229,17 @@ export function isPlausiblePoint(query: string, point: { latitude: number; longi
 
 class GeocodeUnavailable extends Error {}
 
+const GEOCODER_COOLDOWN_MS = 60_000;
+let geocoderUnavailableUntil = 0;
+
+export function isGeocoderCoolingDown() {
+  return Date.now() < geocoderUnavailableUntil;
+}
+
+function markGeocoderUnavailable() {
+  geocoderUnavailableUntil = Date.now() + GEOCODER_COOLDOWN_MS;
+}
+
 async function nominatim(query: string): Promise<GeoPoint | null> {
   const url = new URL("https://nominatim.openstreetmap.org/search");
   url.searchParams.set("q", query);
@@ -242,9 +256,13 @@ async function nominatim(query: string): Promise<GeoPoint | null> {
       cache: "no-store",
     });
   } catch {
+    markGeocoderUnavailable();
     throw new GeocodeUnavailable("Nominatim request failed");
   }
-  if (!response.ok) throw new GeocodeUnavailable(`Nominatim returned ${response.status}`);
+  if (!response.ok) {
+    markGeocoderUnavailable();
+    throw new GeocodeUnavailable(`Nominatim returned ${response.status}`);
+  }
   const rows = (await response.json()) as NominatimHit[];
   const hits: GeoPoint[] = [];
   for (const hit of rows) {
@@ -282,6 +300,7 @@ export async function geocodeLocation(raw: string, yardAddress?: string | null):
   const query = raw.trim();
   const yard = yardAddress?.trim() || "";
   if (!query && !yard) return null;
+  if (isGeocoderCoolingDown()) return null;
   const cacheKey = `${query}||${yard}`.toLowerCase();
   const cached = cacheGet(cacheKey);
   if (cached && cacheFresh(cached)) {
@@ -388,6 +407,7 @@ export function scheduleGeoHeal() {
 export async function healMissingCoordinates() {
   const { listJobsNeedingGeocode, saveWorkOrderPlace, getYard } = await import("./queries");
   for (const job of listJobsNeedingGeocode()) {
+    if (isGeocoderCoolingDown()) break;
     const yard = job.yard_id ? getYard(job.yard_id) : null;
     const location = (job.location || yard?.address || "").trim();
     if (!location && !yard?.address) continue;
