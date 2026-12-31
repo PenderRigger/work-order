@@ -101,11 +101,15 @@ export function SearchableCombobox({
     const pinned = currentOptions.filter((option) => option.pinned);
     const rest = currentOptions.filter((option) => !option.pinned && optionMatches(option, filterQuery));
     const rows = [...pinned, ...rest];
+    keyboardMovedRef.current = false;
     if (rows.length === 0) {
       setActiveIndex(-1);
       return;
     }
-    keyboardMovedRef.current = false;
+    if (mode === "suggest") {
+      setActiveIndex(-1);
+      return;
+    }
     if (filterQuery.trim()) {
       const firstMatch = rows.findIndex((option) => !option.pinned);
       setActiveIndex(firstMatch);
@@ -113,7 +117,7 @@ export function SearchableCombobox({
     }
     const selectedIndex = rows.findIndex((option) => option.value === value);
     setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
-  }, [filterQuery, open, optionsKey, value]);
+  }, [filterQuery, mode, open, optionsKey, value]);
 
   useEffect(() => {
     if (!open || activeIndex < 0) return;
@@ -242,11 +246,11 @@ export function SearchableCombobox({
     }
     if (event.key === "Enter") {
       if (!open) return;
-      if (mode === "suggest" && !keyboardMovedRef.current) {
-        close(false);
+      event.preventDefault();
+      if (mode === "suggest" && (!keyboardMovedRef.current || activeIndex < 0)) {
+        close(true);
         return;
       }
-      event.preventDefault();
       const option = activeIndex >= 0 ? visible[activeIndex] : undefined;
       if (option) choose(option);
       return;
