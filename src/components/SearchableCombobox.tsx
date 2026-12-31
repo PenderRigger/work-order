@@ -76,6 +76,7 @@ export function SearchableCombobox({
   const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
   const [mounted, setMounted] = useState(false);
   const skipOpenRef = useRef(false);
+  const keyboardMovedRef = useRef(false);
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
@@ -101,12 +102,13 @@ export function SearchableCombobox({
     const rest = currentOptions.filter((option) => !option.pinned && optionMatches(option, filterQuery));
     const rows = [...pinned, ...rest];
     if (rows.length === 0) {
-      setActiveIndex(0);
+      setActiveIndex(-1);
       return;
     }
+    keyboardMovedRef.current = false;
     if (filterQuery.trim()) {
       const firstMatch = rows.findIndex((option) => !option.pinned);
-      setActiveIndex(firstMatch >= 0 ? firstMatch : 0);
+      setActiveIndex(firstMatch);
       return;
     }
     const selectedIndex = rows.findIndex((option) => option.value === value);
@@ -114,10 +116,10 @@ export function SearchableCombobox({
   }, [filterQuery, open, optionsKey, value]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || activeIndex < 0) return;
     const active = listRef.current?.querySelector<HTMLElement>(`[data-index="${activeIndex}"]`);
     active?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, open, visible]);
+  }, [activeIndex, open, filterQuery, visible.length]);
 
   function placeMenu() {
     const input = inputRef.current;
@@ -179,13 +181,18 @@ export function SearchableCombobox({
   function openMenu() {
     if (disabled) return;
     skipOpenRef.current = false;
+    if (open) {
+      window.requestAnimationFrame(() => placeMenu());
+      return;
+    }
+    keyboardMovedRef.current = false;
     setOpen(true);
     if (mode === "select") setQuery("");
     window.requestAnimationFrame(() => placeMenu());
   }
 
   function choose(option: SearchableOption) {
-    onChange(option.value);
+    if (option.value !== value) onChange(option.value);
     close(true);
   }
 
@@ -211,7 +218,12 @@ export function SearchableCombobox({
         openMenu();
         return;
       }
-      setActiveIndex((current) => (visible.length ? (current + 1) % visible.length : 0));
+      keyboardMovedRef.current = true;
+      setActiveIndex((current) => {
+        if (!visible.length) return -1;
+        if (current < 0) return 0;
+        return (current + 1) % visible.length;
+      });
       return;
     }
     if (event.key === "ArrowUp") {
@@ -220,13 +232,22 @@ export function SearchableCombobox({
         openMenu();
         return;
       }
-      setActiveIndex((current) => (visible.length ? (current - 1 + visible.length) % visible.length : 0));
+      keyboardMovedRef.current = true;
+      setActiveIndex((current) => {
+        if (!visible.length) return -1;
+        if (current < 0) return visible.length - 1;
+        return (current - 1 + visible.length) % visible.length;
+      });
       return;
     }
     if (event.key === "Enter") {
       if (!open) return;
+      if (mode === "suggest" && !keyboardMovedRef.current) {
+        close(false);
+        return;
+      }
       event.preventDefault();
-      const option = visible[activeIndex];
+      const option = activeIndex >= 0 ? visible[activeIndex] : undefined;
       if (option) choose(option);
       return;
     }
@@ -255,7 +276,7 @@ export function SearchableCombobox({
         aria-expanded={open}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={open && visible[activeIndex] ? `${listId}-${activeIndex}` : undefined}
+        aria-activedescendant={open && activeIndex >= 0 && visible[activeIndex] ? `${listId}-${activeIndex}` : undefined}
         aria-required={required || undefined}
         autoComplete="off"
         autoCorrect="off"
