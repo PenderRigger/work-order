@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ClickableTableRow } from "@/components/ClickableTableRow";
 import { ListSelectBar } from "@/components/ListSelectBar";
+import { SearchableCombobox } from "@/components/SearchableCombobox";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api } from "@/lib/client";
 import { useListSelection } from "@/lib/list-selection";
@@ -117,12 +118,22 @@ export default function WorkOrdersPage() {
               api<Job[]>(`/api/work-orders?${params.toString()}`).then(setJobs);
             }}
           />
-          <select value={statusId} onChange={(e) => setStatusId(e.target.value)} style={{ minHeight: 44, borderRadius: 12, padding: "0 10px" }}>
-            <option value="">All statuses</option>
-            {statuses.map((status) => (
-              <option key={status.id} value={status.id}>{status.name}</option>
-            ))}
-          </select>
+          <SearchableCombobox
+            ariaLabel="Filter by status"
+            value={statusId}
+            placeholder="All statuses"
+            emptyMessage="No statuses match that search."
+            className="status-filter"
+            options={[
+              { value: "", label: "All statuses", pinned: true },
+              ...statuses.map((status) => ({
+                value: String(status.id),
+                key: `status-${status.id}`,
+                label: status.name,
+              })),
+            ]}
+            onChange={setStatusId}
+          />
           <button className="btn" type="button" onClick={load}>Filter</button>
         </div>
       </div>
@@ -135,16 +146,22 @@ export default function WorkOrdersPage() {
         onCancel={selection.cancel}
         onToggleAll={selection.toggleAll}
       >
-        <select
-          aria-label="Status for selected work orders"
+        <SearchableCombobox
+          ariaLabel="Status for selected work orders"
           value={bulkStatus}
-          onChange={(e) => setBulkStatus(e.target.value)}
-        >
-          <option value="">Change status</option>
-          {statuses.map((status) => (
-            <option key={status.id} value={status.id}>{status.name}</option>
-          ))}
-        </select>
+          placeholder="Change status"
+          emptyMessage="No statuses match that search."
+          className="status-filter"
+          options={[
+            { value: "", label: "Change status", pinned: true },
+            ...statuses.map((status) => ({
+              value: String(status.id),
+              key: `bulk-status-${status.id}`,
+              label: status.name,
+            })),
+          ]}
+          onChange={setBulkStatus}
+        />
         <button className="btn" type="button" onClick={applyStatus} disabled={busy || !bulkStatus || selection.selected.length === 0}>
           Apply status
         </button>

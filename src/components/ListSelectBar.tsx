@@ -29,7 +29,10 @@ export function ListSelectBar({
   useEffect(() => {
     if (!menuOpen) return;
     function onPointer(event: MouseEvent) {
-      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+      const target = event.target as Node;
+      if (menuRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest(".search-combobox-menu")) return;
+      setMenuOpen(false);
     }
     window.addEventListener("mousedown", onPointer);
     return () => window.removeEventListener("mousedown", onPointer);

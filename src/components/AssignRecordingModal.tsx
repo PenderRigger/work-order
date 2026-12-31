@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { RecordingAudio } from "@/components/RecordingAudio";
+import { SearchableCombobox } from "@/components/SearchableCombobox";
 import { parseStoredActionItems } from "@/lib/action-items";
 import { api, notifyRecordingsChanged } from "@/lib/client";
 import { formatWhen } from "@/lib/format";
@@ -282,17 +283,23 @@ export function AssignRecordingModal({
         ) : null}
 
         {selected ? (
-          <div className="field">
-            <label>Work order for {selected.name} (optional)</label>
-            <select value={workOrderId} onChange={(e) => setWorkOrderId(e.target.value ? Number(e.target.value) : "")}>
-              <option value="">Link to customer only</option>
-              {jobs.map((job) => (
-                <option key={job.id} value={job.id}>
-                  {job.wo_number} · {job.title}{job.boat_name ? ` · ${job.boat_name}` : ""}
-                </option>
-              ))}
-            </select>
-          </div>
+          <SearchableCombobox
+            label={`Work order for ${selected.name} (optional)`}
+            value={workOrderId === "" ? "" : String(workOrderId)}
+            placeholder="Link to customer only"
+            emptyMessage="No work orders match that search."
+            options={[
+              { value: "", label: "Link to customer only", pinned: true },
+              ...jobs.map((job) => ({
+                value: String(job.id),
+                key: `job-${job.id}`,
+                label: `${job.wo_number} · ${job.title}`,
+                description: [job.boat_name, job.status_name].filter(Boolean).join(" · ") || undefined,
+                keywords: [job.wo_number, job.title, job.boat_name, job.status_name],
+              })),
+            ]}
+            onChange={(next) => setWorkOrderId(next ? Number(next) : "")}
+          />
         ) : (
           <p className="muted">Select a recent customer, search, or add a new customer for this recording.</p>
         )}
