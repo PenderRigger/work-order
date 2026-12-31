@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { BoatLocationField } from "@/components/BoatLocationField";
 import { JobLocationField } from "@/components/JobLocationField";
 import { api } from "@/lib/client";
 import type { Boat, Status, Yard } from "@/lib/types";
@@ -158,7 +159,7 @@ function NewWorkOrderForm() {
             <div className="field"><label>Customer address</label><input value={newCustomer.address} onChange={(e) => setNewCustomer({ ...newCustomer, address: e.target.value })} /></div>
             <div className="field"><label>Boat name</label><input value={newCustomer.boat_name} onChange={(e) => setNewCustomer({ ...newCustomer, boat_name: e.target.value })} /></div>
             <div className="field"><label>Boat type</label><input value={newCustomer.boat_type} onChange={(e) => setNewCustomer({ ...newCustomer, boat_type: e.target.value })} /></div>
-            <div className="field"><label>Boat location</label><input value={newCustomer.boat_location} onChange={(e) => setNewCustomer({ ...newCustomer, boat_location: e.target.value })} /></div>
+            <BoatLocationField yards={yards} value={newCustomer.boat_location} onChange={(boat_location) => setNewCustomer({ ...newCustomer, boat_location })} />
             <div className="field"><label>Customer notes</label><textarea value={newCustomer.notes} onChange={(e) => setNewCustomer({ ...newCustomer, notes: e.target.value })} /></div>
           </>
         ) : (

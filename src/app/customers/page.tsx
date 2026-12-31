@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { BoatLocationField } from "@/components/BoatLocationField";
 import { ClickableTableRow } from "@/components/ClickableTableRow";
 import { ListSelectBar } from "@/components/ListSelectBar";
 import { api } from "@/lib/client";
@@ -175,7 +176,7 @@ export default function CustomersPage() {
           <div className="field"><label>Address</label><input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
           <div className="field"><label>Boat name</label><input value={form.boat_name} onChange={(e) => setForm({ ...form, boat_name: e.target.value })} /></div>
           <div className="field"><label>Boat type</label><input value={form.boat_type} onChange={(e) => setForm({ ...form, boat_type: e.target.value })} /></div>
-          <div className="field"><label>Boat location</label><input value={form.boat_location} onChange={(e) => setForm({ ...form, boat_location: e.target.value })} /></div>
+          <BoatLocationField value={form.boat_location} onChange={(boat_location) => setForm({ ...form, boat_location })} />
           <div className="field"><label>Notes</label><textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
           <button className="btn gold" type="submit">Save customer</button>
         </form>

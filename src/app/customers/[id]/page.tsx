@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { BoatLocationField } from "@/components/BoatLocationField";
 import { FilePanel } from "@/components/FilePanel";
 import { RecordingsPanel } from "@/components/RecordingsPanel";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api } from "@/lib/client";
 import { digitsOnly } from "@/lib/format";
+import { jobHref } from "@/lib/job-kind";
 import type { Boat, Customer, StoredFile } from "@/lib/types";
 
 type CustomerDetail = Customer & {
@@ -20,6 +22,7 @@ type CustomerDetail = Customer & {
     status_name: string;
     status_color: string;
     scheduled_date: string | null;
+    kind?: string;
   }>;
 };
 
@@ -54,6 +57,7 @@ export default function CustomerDetailPage() {
           {customer.phone ? <a className="btn" href={`tel:${digitsOnly(customer.phone)}`}>Call</a> : null}
           {customer.phone ? <a className="btn ghost" href={`sms:${digitsOnly(customer.phone)}`}>Text</a> : null}
           {customer.email ? <a className="btn ghost" href={`mailto:${customer.email}`}>Email</a> : null}
+          <Link className="btn" href={`/estimates/new?customerId=${customer.id}`}>New estimate</Link>
           <Link className="btn gold" href={`/work-orders/new?customerId=${customer.id}`}>New work order</Link>
         </div>
       </div>
@@ -133,7 +137,7 @@ export default function CustomerDetailPage() {
             >
               <div className="field"><label>Boat name</label><input required value={boat.name} onChange={(e) => setBoat({ ...boat, name: e.target.value })} /></div>
               <div className="field"><label>Boat type / model</label><input value={boat.type} onChange={(e) => setBoat({ ...boat, type: e.target.value })} /></div>
-              <div className="field"><label>Boat location</label><input value={boat.location} onChange={(e) => setBoat({ ...boat, location: e.target.value })} /></div>
+              <BoatLocationField value={boat.location} onChange={(location) => setBoat({ ...boat, location })} />
               <div className="field"><label>Boat notes</label><textarea value={boat.notes} onChange={(e) => setBoat({ ...boat, notes: e.target.value })} /></div>
               <button className="btn gold" type="submit">Add boat</button>
             </form>
@@ -143,7 +147,7 @@ export default function CustomerDetailPage() {
           <div className="card">
             <h3>Work orders</h3>
             {customer.work_orders.map((job) => (
-              <Link key={job.id} href={`/work-orders/${job.id}`} className="job-card" style={{ display: "block" }}>
+              <Link key={job.id} href={jobHref(job)} className="job-card" style={{ display: "block" }}>
                 <strong>{job.wo_number}</strong> {job.title}
                 <div className="row" style={{ marginTop: 6 }}>
                   <StatusBadge name={job.status_name} color={job.status_color} />

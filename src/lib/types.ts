@@ -7,6 +7,7 @@ export type Status = {
   color: string;
   sort_order: number;
   is_system: number;
+  is_active: number;
 };
 
 export type Customer = {
@@ -68,6 +69,9 @@ export type WorkOrder = {
   yard_id: number | null;
   latitude: number | null;
   longitude: number | null;
+  kind: "work_order" | "estimate" | string;
+  source_estimate_id: number | null;
+  converted_work_order_id: number | null;
   is_sample: number;
   created_at: string;
   updated_at: string;
@@ -196,6 +200,8 @@ export type WorkOrderDetail = WorkOrder & {
   labor_entries: LaborEntry[];
   files: StoredFile[];
   totals: WorkOrderTotals;
+  source_estimate_number?: string | null;
+  converted_work_order_number?: string | null;
 };
 
 export type ColumnMapping = {

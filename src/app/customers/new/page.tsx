@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BoatLocationField } from "@/components/BoatLocationField";
 import { RecordingAudio } from "@/components/RecordingAudio";
 import { parseStoredActionItems } from "@/lib/action-items";
 import { api, notifyRecordingsChanged } from "@/lib/client";
@@ -319,7 +320,7 @@ export default function NewCustomerPage() {
         <div className="field"><label htmlFor="new-customer-address">Address</label><input id="new-customer-address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} disabled={Boolean(createdCustomerId)} /></div>
         <div className="field"><label htmlFor="new-customer-boat-name">Boat name</label><input id="new-customer-boat-name" value={form.boat_name} onChange={(e) => setForm({ ...form, boat_name: e.target.value })} /></div>
         <div className="field"><label htmlFor="new-customer-boat-type">Boat type</label><input id="new-customer-boat-type" value={form.boat_type} onChange={(e) => setForm({ ...form, boat_type: e.target.value })} /></div>
-        <div className="field"><label htmlFor="new-customer-boat-location">Boat location</label><input id="new-customer-boat-location" value={form.boat_location} onChange={(e) => setForm({ ...form, boat_location: e.target.value })} /></div>
+        <BoatLocationField id="new-customer-boat-location" value={form.boat_location} onChange={(boat_location) => setForm({ ...form, boat_location })} />
         <div className="field"><label htmlFor="new-customer-notes">Notes</label><textarea id="new-customer-notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} disabled={Boolean(createdCustomerId)} /></div>
         <button className="btn gold" type="submit" disabled={busy || !ready}>
           {createdCustomerId
