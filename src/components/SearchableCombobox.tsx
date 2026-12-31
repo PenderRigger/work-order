@@ -246,11 +246,11 @@ export function SearchableCombobox({
     }
     if (event.key === "Enter") {
       if (!open) return;
-      event.preventDefault();
       if (mode === "suggest" && (!keyboardMovedRef.current || activeIndex < 0)) {
-        close(true);
+        close(false);
         return;
       }
+      event.preventDefault();
       const option = activeIndex >= 0 ? visible[activeIndex] : undefined;
       if (option) choose(option);
       return;
