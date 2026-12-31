@@ -52,6 +52,7 @@ export function JobEditor({ kind }: { kind: "work_order" | "estimate" }) {
   const [approving, setApproving] = useState(false);
 
   async function load() {
+    setError("");
     const detail = await api<WorkOrderDetail>(`${apiBase}/${params.id}`);
     setJob(detail);
     setLabor((current) => ({ ...current, hourly_rate: current.hourly_rate || String(detail.labor_entries[0]?.hourly_rate || defaultRate) }));

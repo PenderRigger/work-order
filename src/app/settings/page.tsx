@@ -65,8 +65,10 @@ export default function SettingsPage() {
             onClick={async () => {
               setMessage("Repairing map locations…");
               try {
-                await api("/api/map/repair", { method: "POST" });
-                setMessage("Map locations repaired. Open the Map page to confirm the pins.");
+                const result = await api<{ ok: boolean; incomplete?: boolean }>("/api/map/repair", { method: "POST" });
+                setMessage(result.incomplete
+                  ? "Map repair paused because the location lookup service was unavailable. Try again in a minute."
+                  : "Map locations repaired. Open the Map page to confirm the pins.");
               } catch (err) {
                 setMessage(err instanceof Error ? err.message : "Could not repair map locations");
               }

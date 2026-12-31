@@ -8,6 +8,6 @@ export async function POST() {
   setSetting("geocode_cache_version", "");
   resetGeocodeCacheIfNeeded();
   clearImplausibleCoordinates();
-  await healMissingCoordinates();
-  return json({ ok: true });
+  const result = await healMissingCoordinates();
+  return json({ ok: !result.incomplete, incomplete: result.incomplete });
 }

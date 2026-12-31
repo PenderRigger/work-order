@@ -1,6 +1,6 @@
 import { json } from "@/lib/api";
 import { getSetting } from "@/lib/db";
-import { appleMapsUrl, geocodeLocation, googleMapsUrl, isGeocoderCoolingDown, milesBetween, shopPoint } from "@/lib/geo";
+import { appleMapsUrl, geocodeLocation, googleMapsUrl, milesBetween, shopPoint } from "@/lib/geo";
 import { customerBoatLocations, listMapJobs, saveWorkOrderPlace } from "@/lib/queries";
 
 export const runtime = "nodejs";
@@ -39,7 +39,7 @@ export async function GET(request: Request) {
     let longitude = row.longitude;
     let mappedLabel = place.location;
 
-    if (place.location && (latitude == null || longitude == null) && !isGeocoderCoolingDown()) {
+    if (place.location && (latitude == null || longitude == null)) {
       const point = await geocodeLocation(place.location, row.yard_address);
       if (point) {
         latitude = point.latitude;

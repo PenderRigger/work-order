@@ -300,7 +300,6 @@ export async function geocodeLocation(raw: string, yardAddress?: string | null):
   const query = raw.trim();
   const yard = yardAddress?.trim() || "";
   if (!query && !yard) return null;
-  if (isGeocoderCoolingDown()) return null;
   const cacheKey = `${query}||${yard}`.toLowerCase();
   const cached = cacheGet(cacheKey);
   if (cached && cacheFresh(cached)) {
@@ -316,6 +315,7 @@ export async function geocodeLocation(raw: string, yardAddress?: string | null):
       const point = { latitude: again.latitude, longitude: again.longitude, label: again.label || query, state: namedState(again.label || "") };
       if (isPlausiblePoint(`${query} ${yard}`, point)) return point;
     }
+    if (isGeocoderCoolingDown()) return null;
     try {
       for (const candidate of geocodeQueries(query || yard, yard || null)) {
         const point = await nominatim(candidate);
@@ -404,10 +404,20 @@ export function scheduleGeoHeal() {
   void healMissingCoordinates();
 }
 
+async function waitForGeocoderCooldown() {
+  const wait = geocoderUnavailableUntil - Date.now();
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait + 50));
+}
+
 export async function healMissingCoordinates() {
   const { listJobsNeedingGeocode, saveWorkOrderPlace, getYard } = await import("./queries");
+  let resumedAfterCooldown = false;
   for (const job of listJobsNeedingGeocode()) {
-    if (isGeocoderCoolingDown()) break;
+    if (isGeocoderCoolingDown()) {
+      if (resumedAfterCooldown) break;
+      await waitForGeocoderCooldown();
+      resumedAfterCooldown = true;
+    }
     const yard = job.yard_id ? getYard(job.yard_id) : null;
     const location = (job.location || yard?.address || "").trim();
     if (!location && !yard?.address) continue;
@@ -420,4 +430,5 @@ export async function healMissingCoordinates() {
       fillLocation: !(job.location || "").trim(),
     });
   }
+  return { incomplete: isGeocoderCoolingDown() };
 }
