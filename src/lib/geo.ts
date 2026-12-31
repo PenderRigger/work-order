@@ -4,7 +4,7 @@ import { nowISO } from "./format";
 const USER_AGENT = "PendersSailingSolutions/1.0 (job map for a marine service shop)";
 export const SHOP_FALLBACK = { latitude: 37.5409, longitude: -76.3419, label: "Deltaville, VA" };
 const FAIL_TTL_MS = 6 * 60 * 60 * 1000;
-const GEOCODE_VERSION = "3";
+const GEOCODE_VERSION = "4";
 const VIEWBOX = "-78.6,38.6,-75.2,36.4";
 
 const STATE_NAMES: Record<string, string> = {
@@ -89,7 +89,8 @@ export function namedState(text: string): string | null {
   const abbr = value.match(/\b([A-Z]{2})\b(?:\s+\d{5}(?:-\d{4})?)?\s*$/);
   if (abbr && STATE_ABBR.has(abbr[1])) return abbr[1];
   const lower = value.toLowerCase();
-  for (const [name, code] of Object.entries(STATE_NAMES)) {
+  const names = Object.entries(STATE_NAMES).sort((a, b) => b[0].length - a[0].length);
+  for (const [name, code] of names) {
     const pattern = new RegExp(`\\b${name.replace(" ", "\\s+")}\\b`);
     if (pattern.test(lower)) return code;
   }
@@ -109,7 +110,12 @@ function resultState(hit: NominatimHit): string | null {
   return STATE_NAMES[state.toLowerCase()] || namedState(state);
 }
 
+function looksLikeSlip(part: string) {
+  return /\b(slip|dock|berth|mooring|pier|row)\b/i.test(part);
+}
+
 function looksLikeStreet(part: string) {
+  if (looksLikeSlip(part) && !/\d+\s+[A-Za-z]/.test(part)) return false;
   return /\d/.test(part) || /\b(st|street|rd|road|dr|drive|ln|lane|ave|avenue|blvd|hwy|highway|way|ct|court|pkwy|pike|pl|place|cir|circle|trl|trail)\b/i.test(part);
 }
 
@@ -120,7 +126,8 @@ export function addressPortion(location: string) {
   if (parts.length <= 1) return trimmed;
   const first = parts[0];
   const rest = parts.slice(1).join(", ");
-  if (!looksLikeStreet(first) && rest) return rest;
+  const restLooksLikeAddress = looksLikeStreet(rest) || Boolean(zipOf(rest)) || Boolean(namedState(rest));
+  if (!looksLikeStreet(first) && rest && restLooksLikeAddress) return rest;
   return trimmed;
 }
 
@@ -182,9 +189,9 @@ export function geocodeQueries(raw: string, yardAddress?: string | null) {
   if (town && state) push(`${town}, ${state}`);
   if (parenTown && state) push(`${parenTown}, ${state}`);
   if (zip) push(zip);
+  const bareName = raw.split(",")[0]?.trim().toLowerCase() || "";
   return queries.filter((query) => {
-    const parts = query.split(",").map((part) => part.trim()).filter(Boolean);
-    if (parts.length === 1 && !looksLikeStreet(parts[0]) && !zipOf(parts[0]) && !namedState(parts[0])) {
+    if (raw.includes(",") && query.toLowerCase() === bareName && !looksLikeStreet(query) && !zipOf(query) && !namedState(query)) {
       return false;
     }
     return true;
@@ -217,6 +224,8 @@ export function isPlausiblePoint(query: string, point: { latitude: number; longi
   return true;
 }
 
+class GeocodeUnavailable extends Error {}
+
 async function nominatim(query: string): Promise<GeoPoint | null> {
   const url = new URL("https://nominatim.openstreetmap.org/search");
   url.searchParams.set("q", query);
@@ -226,11 +235,16 @@ async function nominatim(query: string): Promise<GeoPoint | null> {
   url.searchParams.set("addressdetails", "1");
   url.searchParams.set("viewbox", VIEWBOX);
   url.searchParams.set("bounded", "0");
-  const response = await fetch(url, {
-    headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!response.ok) return null;
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+      cache: "no-store",
+    });
+  } catch {
+    throw new GeocodeUnavailable("Nominatim request failed");
+  }
+  if (!response.ok) throw new GeocodeUnavailable(`Nominatim returned ${response.status}`);
   const rows = (await response.json()) as NominatimHit[];
   const hits: GeoPoint[] = [];
   for (const hit of rows) {
@@ -283,13 +297,18 @@ export async function geocodeLocation(raw: string, yardAddress?: string | null):
       const point = { latitude: again.latitude, longitude: again.longitude, label: again.label || query, state: namedState(again.label || "") };
       if (isPlausiblePoint(`${query} ${yard}`, point)) return point;
     }
-    for (const candidate of geocodeQueries(query || yard, yard || null)) {
-      const point = await nominatim(candidate);
-      await pause();
-      if (point && isPlausiblePoint(`${query} ${yard} ${candidate}`, point)) {
-        cacheSet(cacheKey, point);
-        return point;
+    try {
+      for (const candidate of geocodeQueries(query || yard, yard || null)) {
+        const point = await nominatim(candidate);
+        await pause();
+        if (point && isPlausiblePoint(`${query} ${yard} ${candidate}`, point)) {
+          cacheSet(cacheKey, point);
+          return point;
+        }
       }
+    } catch (err) {
+      if (err instanceof GeocodeUnavailable) return null;
+      throw err;
     }
     cacheSet(cacheKey, null);
     return null;
@@ -349,7 +368,8 @@ export function clearImplausibleCoordinates() {
     .all() as Array<{ id: number; location: string | null; latitude: number; longitude: number }>;
   const clear = db.prepare(`UPDATE work_orders SET latitude = NULL, longitude = NULL WHERE id = ?`);
   for (const row of rows) {
-    if (!isPlausiblePoint(row.location || "", { latitude: row.latitude, longitude: row.longitude, state: null })) {
+    const location = row.location || "";
+    if (!isPlausiblePoint(location, { latitude: row.latitude, longitude: row.longitude, state: namedState(location) })) {
       clear.run(row.id);
     }
   }

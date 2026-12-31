@@ -1,7 +1,11 @@
+import { randomUUID } from "crypto";
+import fs from "fs";
+import path from "path";
 import { getDb, getSetting, nextEstimateNumber, nextWorkOrderNumber, touchWorkOrder } from "./db";
 import { normalizeJobKind, type JobKind } from "./job-kind";
 import { unlinkRecordingsForCustomer, unlinkRecordingsForWorkOrder } from "./recordings";
 import { nowISO, todayISO } from "./format";
+import { UPLOADS_DIR, ensureDataDirs } from "./paths";
 import { calculateTotals } from "./totals";
 import type {
   Boat,
@@ -660,9 +664,12 @@ export function convertEstimateToWorkOrder(estimateId: number) {
       `INSERT INTO files (customer_id, boat_id, work_order_id, stored_name, original_name, mime_type, size, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     );
+    ensureDataDirs();
     for (const file of files) {
-      insertFileRow.run(file.customer_id, file.boat_id, workOrderId, file.stored_name, file.original_name, file.mime_type, file.size, file.created_at);
+      const copiedName = copyStoredUpload(file.stored_name);
+      insertFileRow.run(file.customer_id, file.boat_id, workOrderId, copiedName, file.original_name, file.mime_type, file.size, file.created_at);
     }
+    db.prepare(`UPDATE recordings SET work_order_id = ?, updated_at = ? WHERE work_order_id = ?`).run(workOrderId, ts, estimate.id);
     db.prepare(`UPDATE work_orders SET converted_work_order_id = ?, updated_at = ? WHERE id = ?`).run(workOrderId, ts, estimate.id);
     return workOrderId;
   });
@@ -852,6 +859,19 @@ export function getFile(id: number) {
 
 export function deleteFileRecord(id: number) {
   getDb().prepare(`DELETE FROM files WHERE id = ?`).run(id);
+}
+
+export function storedFileRefCount(storedName: string) {
+  return (getDb().prepare(`SELECT COUNT(*) as n FROM files WHERE stored_name = ?`).get(storedName) as { n: number }).n;
+}
+
+function copyStoredUpload(storedName: string) {
+  const source = path.join(UPLOADS_DIR, storedName);
+  if (!fs.existsSync(source)) return storedName;
+  const suffix = storedName.replace(/^[0-9a-f-]{36}-/i, "") || "file";
+  const copied = `${randomUUID()}-${suffix}`;
+  fs.copyFileSync(source, path.join(UPLOADS_DIR, copied));
+  return copied;
 }
 
 export function dashboardData() {

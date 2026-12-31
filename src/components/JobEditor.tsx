@@ -27,6 +27,7 @@ export function JobEditor({ kind }: { kind: "work_order" | "estimate" }) {
   const [boats, setBoats] = useState<Boat[]>([]);
   const [yards, setYards] = useState<Yard[]>([]);
   const [error, setError] = useState("");
+  const [approveError, setApproveError] = useState("");
   const [saved, setSaved] = useState("");
   const [editingParty, setEditingParty] = useState(false);
   const [party, setParty] = useState({
@@ -154,16 +155,17 @@ export function JobEditor({ kind }: { kind: "work_order" | "estimate" }) {
   async function approveEstimate() {
     if (!job || approving) return;
     setApproving(true);
+    setApproveError("");
     try {
       const workOrder = await api<WorkOrderDetail>(`/api/estimates/${job.id}/approve`, { method: "POST" });
       router.push(`/work-orders/${workOrder.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not approve estimate");
+      setApproveError(err instanceof Error ? err.message : "Could not approve estimate");
       setApproving(false);
     }
   }
 
-  if (error) return <p>{error}</p>;
+  if (error && !job) return <p>{error}</p>;
   if (!job) return <p>Loading {noun}…</p>;
 
   const googleStart = (job.scheduled_date || job.due_date || job.date_created).slice(0, 10);
@@ -187,6 +189,7 @@ export function JobEditor({ kind }: { kind: "work_order" | "estimate" }) {
           {job.converted_work_order_id ? (
             <p className="muted">Approved as <Link href={`/work-orders/${job.converted_work_order_id}`}>{job.converted_work_order_number || "work order"}</Link></p>
           ) : null}
+          {approveError ? <p style={{ color: "var(--danger)" }}>{approveError}</p> : null}
         </div>
         <div className="row">
           {estimate ? (
