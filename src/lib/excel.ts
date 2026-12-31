@@ -2,6 +2,9 @@ import ExcelJS from "exceljs";
 import { getWorkOrder, exportRows } from "./queries";
 import { getSetting } from "./db";
 import { lineTotal } from "./format";
+import { formatBoatHeadline } from "./boat-display";
+import { formatScopeText } from "./scope";
+import { isEstimateKind } from "./job-kind";
 
 const NAVY = "0A1B2E";
 const GOLD = "C9A227";
@@ -193,20 +196,20 @@ export async function buildWorkOrderWorkbook(id: number) {
     { header: "Field", key: "field", width: 22 },
     { header: "Value", key: "value", width: 60 },
   ];
+  const estimate = isEstimateKind(job.kind);
   const rows = [
-    ["Work Order", job.wo_number],
+    [estimate ? "Estimate" : "Work Order", job.wo_number],
     ["Title", job.title],
-    ["Status", job.status.name],
+    ...(estimate ? [] : [["Status", job.status.name]]),
     ["Date Created", job.date_created],
     ["Scheduled", job.scheduled_date || ""],
     ["Due", job.due_date || ""],
     ["Customer", job.customer.name],
     ["Email", job.customer.email || ""],
     ["Phone", job.customer.phone || ""],
-    ["Boat", job.boat?.name || ""],
-    ["Boat Type", job.boat?.type || ""],
+    ["Boat", formatBoatHeadline(job.boat?.name, job.boat?.type)],
     ["Location", job.location || job.boat?.location || ""],
-    ["Scope", job.scope || ""],
+    ["Scope", formatScopeText(job.scope)],
     ["Materials", job.totals.materialsSubtotal],
     ["Labor Hours", job.totals.laborHours],
     ["Labor", job.totals.laborSubtotal],
@@ -219,14 +222,21 @@ export async function buildWorkOrderWorkbook(id: number) {
   addSheet(
     workbook,
     "Line Items",
-    [
-      { header: "Part #", key: "part_number", width: 16 },
-      { header: "Description", key: "description", width: 42 },
-      { header: "Qty", key: "quantity", width: 8 },
-      { header: "Unit Price", key: "unit_price", width: 12, money: true },
-      { header: "Line Total", key: "line_total", width: 12, money: true },
-      { header: "State", key: "state", width: 14 },
-    ],
+    estimate
+      ? [
+          { header: "Description", key: "description", width: 42 },
+          { header: "Qty", key: "quantity", width: 8 },
+          { header: "Unit Price", key: "unit_price", width: 12, money: true },
+          { header: "Line Total", key: "line_total", width: 12, money: true },
+        ]
+      : [
+          { header: "Part #", key: "part_number", width: 16 },
+          { header: "Description", key: "description", width: 42 },
+          { header: "Qty", key: "quantity", width: 8 },
+          { header: "Unit Price", key: "unit_price", width: 12, money: true },
+          { header: "Line Total", key: "line_total", width: 12, money: true },
+          { header: "State", key: "state", width: 14 },
+        ],
     job.line_items.map((item) => ({
       ...item,
       line_total: lineTotal(item.quantity, item.unit_price),
@@ -235,12 +245,18 @@ export async function buildWorkOrderWorkbook(id: number) {
   addSheet(
     workbook,
     "Labor Log",
-    [
-      { header: "Date", key: "date", width: 14 },
-      { header: "Hours", key: "hours", width: 10 },
-      { header: "Hourly Rate", key: "hourly_rate", width: 12, money: true },
-      { header: "Notes", key: "notes", width: 48 },
-    ],
+    estimate
+      ? [
+          { header: "Hours", key: "hours", width: 10 },
+          { header: "Hourly Rate", key: "hourly_rate", width: 12, money: true },
+          { header: "Work to be performed", key: "notes", width: 48 },
+        ]
+      : [
+          { header: "Date", key: "date", width: 14 },
+          { header: "Hours", key: "hours", width: 10 },
+          { header: "Hourly Rate", key: "hourly_rate", width: 12, money: true },
+          { header: "Work performed", key: "notes", width: 48 },
+        ],
     job.labor_entries as unknown as Record<string, unknown>[]
   );
   return workbook;

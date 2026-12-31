@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ClickableTableRow } from "@/components/ClickableTableRow";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api } from "@/lib/client";
+import { jobHref } from "@/lib/job-kind";
 
 type Job = {
   id: number;
@@ -18,10 +19,12 @@ type Job = {
   status_name: string;
   status_color: string;
   status_slug: string;
+  kind?: string;
+  converted_work_order_id?: number | null;
 };
 
 type Dashboard = {
-  statuses: { id: number; name: string; color: string; count: number }[];
+  statuses: { id: number; name: string; slug: string; color: string; count: number }[];
   jobs: Job[];
   upcoming: Job[];
   totals: { customers: number; boats: number; workOrders: number; openJobs: number; catalogItems: number };
@@ -60,6 +63,15 @@ export default function DashboardPage() {
       })),
     });
     try {
+      const job = data.jobs.find((item) => item.id === jobId);
+      if (job?.kind === "estimate") {
+        if (status.slug === "open" || status.name === "Open") {
+          const workOrder = await api<{ id: number }>(`/api/estimates/${jobId}/approve`, { method: "POST" });
+          router.push(`/work-orders/${workOrder.id}`);
+          return;
+        }
+        throw new Error("Estimates stay in Estimate Sent until they are approved");
+      }
       await api(`/api/work-orders/${jobId}`, { method: "PATCH", body: JSON.stringify({ status_id: statusId }) });
       await load();
     } catch (err) {
@@ -76,11 +88,14 @@ export default function DashboardPage() {
       <div className="topbar">
         <div>
           <h2>Dashboard</h2>
-          <p className="muted">Drag a work order onto another pipeline column to change its status.</p>
+          <p className="muted">Drag a job onto another pipeline column to change its status. Approving an estimate, or moving it to Open, creates the work order.</p>
         </div>
         <div className="row">
           <Link className="btn gold" href="/leads">
             New Lead
+          </Link>
+          <Link className="btn" href="/estimates/new">
+            New Estimate
           </Link>
           <Link className="btn" href="/work-orders/new">
             New Work Order
@@ -141,7 +156,7 @@ export default function DashboardPage() {
                       setDragOver(null);
                     }}
                     onClick={() => {
-                      if (!dragged) router.push(`/work-orders/${job.id}`);
+                      if (!dragged) router.push(jobHref(job));
                     }}
                   >
                     <strong>{job.wo_number}</strong>
@@ -177,8 +192,8 @@ export default function DashboardPage() {
             </thead>
             <tbody>
               {data.jobs.map((job) => (
-                <ClickableTableRow key={job.id} href={`/work-orders/${job.id}`}>
-                  <td><Link href={`/work-orders/${job.id}`}>{job.wo_number}</Link></td>
+                <ClickableTableRow key={job.id} href={jobHref(job)}>
+                  <td><Link href={jobHref(job)}>{job.wo_number}</Link></td>
                   <td>{job.title}</td>
                   <td>{job.customer_name}</td>
                   <td>{job.scheduled_date || "—"}</td>
@@ -194,7 +209,7 @@ export default function DashboardPage() {
         <h3>Upcoming scheduled jobs</h3>
         {data.upcoming.length === 0 ? <p className="muted">No upcoming dates yet.</p> : null}
         {data.upcoming.map((job) => (
-          <Link key={job.id} href={`/work-orders/${job.id}`} className="list-hit">
+          <Link key={job.id} href={jobHref(job)} className="list-hit">
             <span>
               <strong>{job.scheduled_date}</strong> · {job.wo_number} {job.title}
             </span>

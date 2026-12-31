@@ -58,6 +58,22 @@ export default function SettingsPage() {
             </div>
           ))}
           <button className="btn" type="submit">Save settings</button>
+          <button
+            className="btn ghost"
+            type="button"
+            style={{ marginLeft: 8 }}
+            onClick={async () => {
+              setMessage("Repairing map locations…");
+              try {
+                await api("/api/map/repair", { method: "POST" });
+                setMessage("Map locations repaired. Open the Map page to confirm the pins.");
+              } catch (err) {
+                setMessage(err instanceof Error ? err.message : "Could not repair map locations");
+              }
+            }}
+          >
+            Repair map locations
+          </button>
         </form>
         <div>
           <div className="card">

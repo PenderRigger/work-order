@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { customerAddressPrefill, yardKindLabel, yardLocationText } from "@/lib/yards";
 import type { Yard } from "@/lib/types";
 
@@ -23,6 +23,7 @@ export function JobLocationField({
   const savedText = (location || "").trim();
   const unmatchedSaved = Boolean(savedText) && !selectedYard;
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const [customerAddressMode, setCustomerAddressMode] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const editedRef = useRef(false);
@@ -57,6 +58,16 @@ export function JobLocationField({
     }
   }, [boatLocation, customerAddress, customerAddressMode, location]);
 
+  const filteredYards = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return yards;
+    return yards.filter((yard) =>
+      [yard.name, yard.address, yardLocationText(yard), yardKindLabel(yard.kind)]
+        .filter(Boolean)
+        .some((part) => String(part).toLowerCase().includes(q))
+    );
+  }, [query, yards]);
+
   const buttonLabel = customerAddressMode
     ? "Add customer address"
     : selectedYard
@@ -73,12 +84,24 @@ export function JobLocationField({
         type="button"
         aria-label="Job location"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setOpen((value) => !value);
+          setQuery("");
+        }}
       >
         {buttonLabel}
       </button>
       {open ? (
         <div className="job-location-menu" role="listbox" aria-label="Job location choices">
+          <div className="job-location-search">
+            <input
+              aria-label="Search yards and marinas"
+              placeholder="Type to find a yard or marina"
+              value={query}
+              autoFocus
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
           <button
             type="button"
             role="option"
@@ -111,7 +134,7 @@ export function JobLocationField({
               Saved location: {savedText}
             </button>
           ) : null}
-          {yards.map((yard) => (
+          {filteredYards.map((yard) => (
             <button
               key={yard.id}
               type="button"
@@ -128,6 +151,9 @@ export function JobLocationField({
               {yard.address ? <div className="muted">{yard.address}</div> : null}
             </button>
           ))}
+          {query.trim() && filteredYards.length === 0 ? (
+            <div className="muted" style={{ padding: "10px 12px" }}>No saved yards match that search.</div>
+          ) : null}
         </div>
       ) : null}
       {customerAddressMode || unmatchedSaved ? (

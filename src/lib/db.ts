@@ -58,7 +58,8 @@ function createSchema(db: Database.Database) {
       slug TEXT NOT NULL UNIQUE,
       color TEXT NOT NULL,
       sort_order INTEGER NOT NULL,
-      is_system INTEGER NOT NULL DEFAULT 0
+      is_system INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1
     );
 
     CREATE TABLE IF NOT EXISTS customers (
@@ -99,6 +100,9 @@ function createSchema(db: Database.Database) {
       notes TEXT,
       location TEXT,
       yard_id INTEGER,
+      kind TEXT NOT NULL DEFAULT 'work_order',
+      source_estimate_id INTEGER,
+      converted_work_order_id INTEGER,
       is_sample INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -256,8 +260,22 @@ function migrateSchema(db: Database.Database) {
   ensureColumn(db, "work_orders", "latitude", "REAL");
   ensureColumn(db, "work_orders", "longitude", "REAL");
   ensureColumn(db, "work_orders", "yard_id", "INTEGER");
+  ensureColumn(db, "work_orders", "kind", "TEXT NOT NULL DEFAULT 'work_order'");
+  ensureColumn(db, "work_orders", "source_estimate_id", "INTEGER");
+  ensureColumn(db, "work_orders", "converted_work_order_id", "INTEGER");
   ensureColumn(db, "customers", "address", "TEXT");
   ensureColumn(db, "recordings", "action_items", "TEXT");
+  ensureColumn(db, "statuses", "is_active", "INTEGER NOT NULL DEFAULT 1");
+  db.exec(`
+    UPDATE work_orders SET kind = 'work_order' WHERE kind IS NULL OR TRIM(kind) = '';
+    UPDATE statuses SET is_active = 0
+      WHERE slug IN ('initial-contact', 'wthb', 'in-progress', 'other');
+    UPDATE statuses SET is_active = 1
+      WHERE slug IN ('lead', 'estimate-sent', 'open', 'completed', 'invoiced');
+    CREATE INDEX IF NOT EXISTS idx_wo_kind ON work_orders(kind);
+    CREATE INDEX IF NOT EXISTS idx_wo_source_estimate ON work_orders(source_estimate_id);
+    CREATE INDEX IF NOT EXISTS idx_wo_converted ON work_orders(converted_work_order_id);
+  `);
   db.exec(`
     CREATE TABLE IF NOT EXISTS yards (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -303,10 +321,19 @@ function migrateSchema(db: Database.Database) {
 
 function seedDefaults(db: Database.Database) {
   const insertStatus = db.prepare(
-    `INSERT OR IGNORE INTO statuses (name, slug, color, sort_order, is_system)
-     VALUES (@name, @slug, @color, @sort_order, 1)`
+    `INSERT OR IGNORE INTO statuses (name, slug, color, sort_order, is_system, is_active)
+     VALUES (@name, @slug, @color, @sort_order, 1, @is_active)`
   );
-  for (const status of DEFAULT_STATUSES) insertStatus.run(status);
+  const retired = new Set(["initial-contact", "wthb", "in-progress", "other"]);
+  for (const status of DEFAULT_STATUSES) {
+    insertStatus.run({ ...status, is_active: retired.has(status.slug) ? 0 : 1 });
+  }
+  db.exec(`
+    UPDATE statuses SET is_active = 0
+      WHERE slug IN ('initial-contact', 'wthb', 'in-progress', 'other');
+    UPDATE statuses SET is_active = 1
+      WHERE slug IN ('lead', 'estimate-sent', 'open', 'completed', 'invoiced');
+  `);
 
   const insertSetting = db.prepare(
     `INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)`
@@ -351,6 +378,7 @@ function seedDefaults(db: Database.Database) {
   }
 
   db.prepare(`INSERT OR IGNORE INTO counters (name, value) VALUES ('work_order', 1000)`).run();
+  db.prepare(`INSERT OR IGNORE INTO counters (name, value) VALUES ('estimate', 1000)`).run();
 }
 
 export function getDb() {
@@ -362,6 +390,7 @@ export function getDb() {
   seedDefaults(db);
   seedIfEmpty(db);
   global.__pendersDb = db;
+  void import("./geo").then((geo) => geo.scheduleGeoHeal()).catch(() => undefined);
   return db;
 }
 
@@ -389,16 +418,25 @@ export function setSetting(key: string, value: string) {
     .run(key, value);
 }
 
-export function nextWorkOrderNumber() {
+function nextCounter(name: "work_order" | "estimate", prefix: string) {
   const db = getDb();
   const tx = db.transaction(() => {
-    db.prepare(`UPDATE counters SET value = value + 1 WHERE name = 'work_order'`).run();
-    const row = db.prepare(`SELECT value FROM counters WHERE name = 'work_order'`).get() as {
+    db.prepare(`INSERT OR IGNORE INTO counters (name, value) VALUES (?, 1000)`).run(name);
+    db.prepare(`UPDATE counters SET value = value + 1 WHERE name = ?`).run(name);
+    const row = db.prepare(`SELECT value FROM counters WHERE name = ?`).get(name) as {
       value: number;
     };
-    return `WO-${row.value}`;
+    return `${prefix}-${row.value}`;
   });
   return tx();
+}
+
+export function nextWorkOrderNumber() {
+  return nextCounter("work_order", "WO");
+}
+
+export function nextEstimateNumber() {
+  return nextCounter("estimate", "EST");
 }
 
 export function touchWorkOrder(id: number) {

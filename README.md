@@ -8,6 +8,7 @@ This repository is source code only. Live customer records, the SQLite database,
 
 - Customers, boats, photos, and job files
 - Boatyards and marinas with contact, point-of-contact, and notes
+- Estimates that match the work order printout, then convert to an open work order when approved
 - Dated work orders with a color-coded status pipeline
 - Job locations from saved yards and marinas, or a customer address that stays on the work order only
 - A map of nearby yards and longer travel, and Apple Maps / Google Maps directions

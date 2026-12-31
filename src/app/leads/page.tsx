@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { BoatLocationField } from "@/components/BoatLocationField";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api } from "@/lib/client";
 import type { Status } from "@/lib/types";
@@ -131,7 +132,7 @@ export default function LeadsPage() {
           <div className="field"><label>Phone</label><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
           <div className="field"><label>Boat name</label><input value={form.boat_name} onChange={(e) => setForm({ ...form, boat_name: e.target.value })} /></div>
           <div className="field"><label>Boat type</label><input value={form.boat_type} onChange={(e) => setForm({ ...form, boat_type: e.target.value })} /></div>
-          <div className="field"><label>Boat location</label><input value={form.boat_location} onChange={(e) => setForm({ ...form, boat_location: e.target.value })} /></div>
+          <BoatLocationField value={form.boat_location} onChange={(boat_location) => setForm({ ...form, boat_location })} />
           <div className="field"><label>What they need</label><input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></div>
           <div className="field"><label>Notes</label><textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></div>
           <button className="btn gold" type="submit">Save lead</button>

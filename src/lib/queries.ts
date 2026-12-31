@@ -1,4 +1,5 @@
-import { getDb, getSetting, nextWorkOrderNumber, touchWorkOrder } from "./db";
+import { getDb, getSetting, nextEstimateNumber, nextWorkOrderNumber, touchWorkOrder } from "./db";
+import { normalizeJobKind, type JobKind } from "./job-kind";
 import { unlinkRecordingsForCustomer, unlinkRecordingsForWorkOrder } from "./recordings";
 import { nowISO, todayISO } from "./format";
 import { calculateTotals } from "./totals";
@@ -17,10 +18,20 @@ import type {
 } from "./types";
 import type { CalendarJob } from "./ics";
 
-export function listStatuses() {
+export function listStatuses(options: { includeInactive?: boolean } = {}) {
+  if (options.includeInactive) {
+    return getDb()
+      .prepare(`SELECT * FROM statuses ORDER BY sort_order, name`)
+      .all() as Status[];
+  }
   return getDb()
-    .prepare(`SELECT * FROM statuses ORDER BY sort_order, name`)
+    .prepare(`SELECT * FROM statuses WHERE IFNULL(is_active, 1) = 1 ORDER BY sort_order, name`)
     .all() as Status[];
+}
+
+export function statusIdBySlug(slug: string) {
+  const row = getDb().prepare(`SELECT id FROM statuses WHERE slug = ?`).get(slug) as { id: number } | undefined;
+  return row?.id ?? null;
 }
 
 export function listCustomers(search = "") {
@@ -30,7 +41,7 @@ export function listCustomers(search = "") {
       .prepare(
         `SELECT c.*,
           (SELECT COUNT(*) FROM boats b WHERE b.customer_id = c.id) as boat_count,
-          (SELECT COUNT(*) FROM work_orders w WHERE w.customer_id = c.id) as work_order_count,
+          (SELECT COUNT(*) FROM work_orders w WHERE w.customer_id = c.id AND IFNULL(w.kind, 'work_order') = 'work_order') as work_order_count,
           (SELECT b.name FROM boats b WHERE b.customer_id = c.id ORDER BY b.id LIMIT 1) as boat_name
          FROM customers c
          ORDER BY c.name`
@@ -41,7 +52,7 @@ export function listCustomers(search = "") {
     .prepare(
       `SELECT c.*,
         (SELECT COUNT(*) FROM boats b WHERE b.customer_id = c.id) as boat_count,
-        (SELECT COUNT(*) FROM work_orders w WHERE w.customer_id = c.id) as work_order_count,
+        (SELECT COUNT(*) FROM work_orders w WHERE w.customer_id = c.id AND IFNULL(w.kind, 'work_order') = 'work_order') as work_order_count,
         (SELECT b.name FROM boats b WHERE b.customer_id = c.id ORDER BY b.id LIMIT 1) as boat_name
        FROM customers c
        WHERE c.name LIKE ? OR IFNULL(c.email,'') LIKE ? OR IFNULL(c.phone,'') LIKE ?
@@ -61,7 +72,7 @@ export function getCustomer(id: number) {
   const boats = getDb()
     .prepare(`SELECT * FROM boats WHERE customer_id = ? ORDER BY name`)
     .all(id) as Boat[];
-  const workOrders = listWorkOrders({ customerId: id });
+  const workOrders = listWorkOrders({ customerId: id, kind: "all" });
   const files = getDb()
     .prepare(`SELECT * FROM files WHERE customer_id = ? OR boat_id IN (SELECT id FROM boats WHERE customer_id = ?) ORDER BY created_at DESC`)
     .all(id, id) as StoredFile[];
@@ -283,9 +294,14 @@ export function deleteBoat(id: number) {
   getDb().prepare(`DELETE FROM boats WHERE id = ?`).run(id);
 }
 
-export function listWorkOrders(filters: { statusId?: number; customerId?: number; search?: string } = {}) {
+export function listWorkOrders(filters: { statusId?: number; customerId?: number; search?: string; kind?: JobKind | "all" } = {}) {
   const clauses: string[] = [];
   const params: (string | number)[] = [];
+  const kind = filters.kind ?? "work_order";
+  if (kind !== "all") {
+    clauses.push(`IFNULL(w.kind, 'work_order') = ?`);
+    params.push(kind);
+  }
   if (filters.statusId) {
     clauses.push(`w.status_id = ?`);
     params.push(filters.statusId);
@@ -336,8 +352,15 @@ export function getWorkOrder(id: number): WorkOrderDetail | null {
     .prepare(`SELECT * FROM files WHERE work_order_id = ? ORDER BY created_at DESC`)
     .all(id) as StoredFile[];
   const taxRate = job.tax_rate ?? Number(getSetting("default_tax_rate", "5.3"));
+  const sourceEstimate = job.source_estimate_id
+    ? (getDb().prepare(`SELECT wo_number FROM work_orders WHERE id = ?`).get(job.source_estimate_id) as { wo_number: string } | undefined)
+    : undefined;
+  const converted = job.converted_work_order_id
+    ? (getDb().prepare(`SELECT wo_number FROM work_orders WHERE id = ?`).get(job.converted_work_order_id) as { wo_number: string } | undefined)
+    : undefined;
   return {
     ...job,
+    kind: normalizeJobKind(job.kind),
     customer,
     boat,
     yard,
@@ -346,7 +369,16 @@ export function getWorkOrder(id: number): WorkOrderDetail | null {
     labor_entries,
     files,
     totals: calculateTotals(line_items, labor_entries, taxRate),
+    source_estimate_number: sourceEstimate?.wo_number ?? null,
+    converted_work_order_number: converted?.wo_number ?? null,
   };
+}
+
+export function getJobOfKind(id: number, kind: JobKind) {
+  const job = getWorkOrder(id);
+  if (!job) return null;
+  if (normalizeJobKind(job.kind) !== kind) return null;
+  return job;
 }
 
 export function createWorkOrder(input: {
@@ -360,11 +392,15 @@ export function createWorkOrder(input: {
   notes?: string;
   location?: string | null;
   yard_id?: number | null;
+  kind?: JobKind;
 }) {
   const ts = nowISO();
+  const kind = normalizeJobKind(input.kind);
   const statusId =
-    input.status_id ||
-    ((getDb().prepare(`SELECT id FROM statuses WHERE slug = 'lead'`).get() as { id: number }).id);
+    kind === "estimate"
+      ? (statusIdBySlug("estimate-sent") as number)
+      : input.status_id ||
+        ((getDb().prepare(`SELECT id FROM statuses WHERE slug = 'lead'`).get() as { id: number }).id);
   const boatLocation = input.boat_id
     ? ((getDb().prepare(`SELECT location FROM boats WHERE id = ?`).get(input.boat_id) as { location: string | null } | undefined)?.location ?? null)
     : null;
@@ -373,11 +409,11 @@ export function createWorkOrder(input: {
   const result = getDb()
     .prepare(
       `INSERT INTO work_orders
-        (wo_number, customer_id, boat_id, title, scope, status_id, date_created, scheduled_date, due_date, tax_rate, notes, location, yard_id, is_sample, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+        (wo_number, customer_id, boat_id, title, scope, status_id, date_created, scheduled_date, due_date, tax_rate, notes, location, yard_id, kind, is_sample, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
     )
     .run(
-      nextWorkOrderNumber(),
+      kind === "estimate" ? nextEstimateNumber() : nextWorkOrderNumber(),
       input.customer_id,
       input.boat_id || null,
       input.title.trim(),
@@ -390,6 +426,7 @@ export function createWorkOrder(input: {
       input.notes || null,
       location,
       yard?.id ?? null,
+      kind,
       ts,
       ts
     );
@@ -434,6 +471,8 @@ export function updateWorkOrder(
   }
   const resolvedLocation = (nextLocation || "").trim() || (yard ? yardLocationText(yard) : nextLocation);
   const locationChanged = (resolvedLocation || "") !== (current.location || "");
+  const yardChanged = (yard?.id ?? null) !== (current.yard_id ?? null);
+  const placeChanged = locationChanged || yardChanged;
   getDb()
     .prepare(
       `UPDATE work_orders SET
@@ -455,8 +494,8 @@ export function updateWorkOrder(
       input.notes === undefined ? current.notes : input.notes,
       resolvedLocation,
       yard?.id ?? null,
-      locationChanged ? null : current.latitude,
-      locationChanged ? null : current.longitude,
+      placeChanged ? null : current.latitude,
+      placeChanged ? null : current.longitude,
       nowISO(),
       id
     );
@@ -489,6 +528,8 @@ export type MapJobRow = {
   scheduled_date: string | null;
   customer_id: number;
   boat_id: number | null;
+  yard_id: number | null;
+  yard_address: string | null;
   customer_name: string;
   boat_name: string | null;
   boat_location: string | null;
@@ -501,16 +542,33 @@ export function listMapJobs() {
   return getDb()
     .prepare(
       `SELECT w.id, w.wo_number, w.title, w.location, w.latitude, w.longitude, w.scheduled_date,
-              w.customer_id, w.boat_id, c.name as customer_name,
+              w.customer_id, w.boat_id, w.yard_id, y.address as yard_address, c.name as customer_name,
               b.name as boat_name, b.location as boat_location,
               s.name as status_name, s.slug as status_slug, s.color as status_color
        FROM work_orders w
        JOIN customers c ON c.id = w.customer_id
        LEFT JOIN boats b ON b.id = w.boat_id
+       LEFT JOIN yards y ON y.id = w.yard_id
        JOIN statuses s ON s.id = w.status_id
+       WHERE IFNULL(w.kind, 'work_order') = 'work_order'
        ORDER BY COALESCE(w.scheduled_date, w.date_created) DESC, w.id DESC`
     )
     .all() as MapJobRow[];
+}
+
+export function listJobsNeedingGeocode() {
+  return getDb()
+    .prepare(
+      `SELECT id, location, yard_id, latitude, longitude
+       FROM work_orders
+       WHERE IFNULL(kind, 'work_order') = 'work_order'
+         AND (latitude IS NULL OR longitude IS NULL)
+         AND (
+           (location IS NOT NULL AND TRIM(location) != '')
+           OR yard_id IS NOT NULL
+         )`
+    )
+    .all() as Array<{ id: number; location: string | null; yard_id: number | null; latitude: number | null; longitude: number | null }>;
 }
 
 export function customerBoatLocations(customerId: number) {
@@ -525,11 +583,90 @@ export function customerBoatLocations(customerId: number) {
 
 export function deleteWorkOrder(id: number) {
   const db = getDb();
+  db.prepare(`UPDATE work_orders SET source_estimate_id = NULL WHERE source_estimate_id = ?`).run(id);
+  db.prepare(`UPDATE work_orders SET converted_work_order_id = NULL WHERE converted_work_order_id = ?`).run(id);
   db.prepare(`DELETE FROM files WHERE work_order_id = ?`).run(id);
   db.prepare(`DELETE FROM line_items WHERE work_order_id = ?`).run(id);
   db.prepare(`DELETE FROM labor_entries WHERE work_order_id = ?`).run(id);
   unlinkRecordingsForWorkOrder(id);
   db.prepare(`DELETE FROM work_orders WHERE id = ?`).run(id);
+}
+
+export function convertEstimateToWorkOrder(estimateId: number) {
+  const db = getDb();
+  const estimate = getJobOfKind(estimateId, "estimate");
+  if (!estimate) return null;
+  if (estimate.converted_work_order_id) {
+    const existing = getJobOfKind(estimate.converted_work_order_id, "work_order");
+    if (existing) return existing;
+  }
+  const linked = db
+    .prepare(`SELECT id FROM work_orders WHERE source_estimate_id = ? AND IFNULL(kind, 'work_order') = 'work_order'`)
+    .get(estimateId) as { id: number } | undefined;
+  if (linked) {
+    db.prepare(`UPDATE work_orders SET converted_work_order_id = ? WHERE id = ?`).run(linked.id, estimateId);
+    return getWorkOrder(linked.id);
+  }
+
+  const openId = statusIdBySlug("open");
+  if (!openId) throw new Error("Open status is missing");
+  const ts = nowISO();
+  const tx = db.transaction(() => {
+    const result = db
+      .prepare(
+        `INSERT INTO work_orders
+          (wo_number, customer_id, boat_id, title, scope, status_id, date_created, scheduled_date, due_date, tax_rate, notes, location, yard_id, latitude, longitude, kind, source_estimate_id, is_sample, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'work_order', ?, 0, ?, ?)`
+      )
+      .run(
+        nextWorkOrderNumber(),
+        estimate.customer_id,
+        estimate.boat_id,
+        estimate.title,
+        estimate.scope,
+        openId,
+        todayISO(),
+        estimate.scheduled_date,
+        estimate.due_date,
+        estimate.tax_rate,
+        estimate.notes,
+        estimate.location,
+        estimate.yard_id,
+        estimate.latitude,
+        estimate.longitude,
+        estimate.id,
+        ts,
+        ts
+      );
+    const workOrderId = Number(result.lastInsertRowid);
+    const items = db.prepare(`SELECT * FROM line_items WHERE work_order_id = ? ORDER BY sort_order, id`).all(estimate.id) as LineItem[];
+    const insertItem = db.prepare(
+      `INSERT INTO line_items (work_order_id, catalog_item_id, part_number, description, quantity, unit_price, state, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+    for (const item of items) {
+      insertItem.run(workOrderId, item.catalog_item_id, item.part_number, item.description, item.quantity, item.unit_price, item.state, item.sort_order);
+    }
+    const labor = db.prepare(`SELECT * FROM labor_entries WHERE work_order_id = ? ORDER BY id`).all(estimate.id) as LaborEntry[];
+    const insertLabor = db.prepare(
+      `INSERT INTO labor_entries (work_order_id, date, hours, hourly_rate, notes, started_at, ended_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    );
+    for (const entry of labor) {
+      insertLabor.run(workOrderId, entry.date, entry.hours, entry.hourly_rate, entry.notes, entry.started_at, entry.ended_at);
+    }
+    const files = db.prepare(`SELECT * FROM files WHERE work_order_id = ?`).all(estimate.id) as StoredFile[];
+    const insertFileRow = db.prepare(
+      `INSERT INTO files (customer_id, boat_id, work_order_id, stored_name, original_name, mime_type, size, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+    for (const file of files) {
+      insertFileRow.run(file.customer_id, file.boat_id, workOrderId, file.stored_name, file.original_name, file.mime_type, file.size, file.created_at);
+    }
+    db.prepare(`UPDATE work_orders SET converted_work_order_id = ?, updated_at = ? WHERE id = ?`).run(workOrderId, ts, estimate.id);
+    return workOrderId;
+  });
+  return getWorkOrder(tx());
 }
 
 export function addLineItem(
@@ -718,20 +855,29 @@ export function deleteFileRecord(id: number) {
 }
 
 export function dashboardData() {
-  const statuses = listStatuses();
-  const jobs = listWorkOrders() as Array<Record<string, unknown>>;
+  const workOrders = listWorkOrders({ kind: "work_order" }) as Array<Record<string, unknown>>;
+  const estimates = (listWorkOrders({ kind: "estimate" }) as Array<Record<string, unknown>>).filter(
+    (job) => !job.converted_work_order_id
+  );
+  const jobs = [...estimates, ...workOrders];
+  const active = listStatuses();
+  const leftover = listStatuses({ includeInactive: true }).filter(
+    (status) => !status.is_active && jobs.some((job) => job.status_id === status.id)
+  );
+  const statuses = [...active, ...leftover];
   const counts = statuses.map((status) => ({
     ...status,
     count: jobs.filter((job) => job.status_id === status.id).length,
   }));
-  const upcoming = (jobs as Array<{ scheduled_date: string | null; status_slug: string }>)
+  const upcoming = (workOrders as Array<{ scheduled_date: string | null; status_slug: string }>)
     .filter((job) => job.scheduled_date && !["completed", "invoiced"].includes(job.status_slug))
     .slice(0, 8);
   const totals = {
     customers: (getDb().prepare(`SELECT COUNT(*) as n FROM customers`).get() as { n: number }).n,
     boats: (getDb().prepare(`SELECT COUNT(*) as n FROM boats`).get() as { n: number }).n,
-    workOrders: jobs.length,
-    openJobs: jobs.filter((job) => !["completed", "invoiced"].includes(String(job.status_slug))).length,
+    workOrders: workOrders.length,
+    estimates: estimates.length,
+    openJobs: workOrders.filter((job) => !["completed", "invoiced"].includes(String(job.status_slug))).length,
     catalogItems: (getDb().prepare(`SELECT COUNT(*) as n FROM catalog_items`).get() as { n: number }).n,
   };
   return { statuses: counts, jobs, upcoming, totals };
@@ -745,7 +891,8 @@ export function calendarJobs(): CalendarJob[] {
        JOIN customers c ON c.id = w.customer_id
        LEFT JOIN boats b ON b.id = w.boat_id
        JOIN statuses s ON s.id = w.status_id
-       WHERE w.scheduled_date IS NOT NULL OR w.due_date IS NOT NULL
+       WHERE IFNULL(w.kind, 'work_order') = 'work_order'
+         AND (w.scheduled_date IS NOT NULL OR w.due_date IS NOT NULL)
        ORDER BY COALESCE(w.scheduled_date, w.due_date)`
     )
     .all() as CalendarJob[];
@@ -865,6 +1012,7 @@ export function exportRows() {
        JOIN customers c ON c.id = w.customer_id
        LEFT JOIN boats b ON b.id = w.boat_id
        JOIN statuses s ON s.id = w.status_id
+       WHERE IFNULL(w.kind, 'work_order') = 'work_order'
        ORDER BY w.wo_number`
     )
     .all() as Array<Record<string, unknown>>;
@@ -883,6 +1031,7 @@ export function exportRows() {
               ROUND(i.quantity * i.unit_price, 2) as line_total, i.state
        FROM line_items i
        JOIN work_orders w ON w.id = i.work_order_id
+       WHERE IFNULL(w.kind, 'work_order') = 'work_order'
        ORDER BY w.wo_number, i.sort_order, i.id`
     )
     .all();
@@ -891,6 +1040,7 @@ export function exportRows() {
       `SELECT w.wo_number, l.date, l.hours, l.hourly_rate, ROUND(l.hours * l.hourly_rate, 2) as labor_total, l.notes
        FROM labor_entries l
        JOIN work_orders w ON w.id = l.work_order_id
+       WHERE IFNULL(w.kind, 'work_order') = 'work_order'
        ORDER BY w.wo_number, l.date, l.id`
     )
     .all();

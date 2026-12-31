@@ -11,9 +11,12 @@ function jobLocation(job: {
   location: string | null;
   boat_location: string | null;
   customer_id: number;
+  yard_address?: string | null;
 }) {
   const own = job.location?.trim();
   if (own) return { location: own, source: "job" as const };
+  const yard = job.yard_address?.trim();
+  if (yard) return { location: yard, source: "job" as const };
   const boat = job.boat_location?.trim();
   if (boat) return { location: boat, source: "boat" as const };
   const boats = customerBoatLocations(job.customer_id);
@@ -37,7 +40,7 @@ export async function GET(request: Request) {
     let mappedLabel = place.location;
 
     if (place.location && (latitude == null || longitude == null)) {
-      const point = await geocodeLocation(place.location);
+      const point = await geocodeLocation(place.location, row.yard_address);
       if (point) {
         latitude = point.latitude;
         longitude = point.longitude;
@@ -62,7 +65,7 @@ export async function GET(request: Request) {
     const miles =
       latitude != null && longitude != null && shop?.latitude != null && shop.longitude != null
         ? milesBetween(
-            { latitude: shop.latitude, longitude: shop.longitude, label: shop.label },
+            { latitude: shop.latitude, longitude: shop.longitude },
             { latitude, longitude }
           )
         : null;

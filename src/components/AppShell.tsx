@@ -10,6 +10,7 @@ const NAV = [
   { href: "/leads", label: "Leads" },
   { href: "/customers", label: "Customers" },
   { href: "/yards", label: "Yards" },
+  { href: "/estimates", label: "Estimates" },
   { href: "/work-orders", label: "Work Orders" },
   { href: "/recordings", label: "Recordings" },
   { href: "/catalog", label: "Parts" },
