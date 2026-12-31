@@ -4,10 +4,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { BoatLocationField } from "@/components/BoatLocationField";
 import { JobLocationField } from "@/components/JobLocationField";
+import { SearchableCombobox } from "@/components/SearchableCombobox";
 import { api } from "@/lib/client";
 import type { Boat, Yard } from "@/lib/types";
 
-type CustomerOption = { id: number; name: string };
+type CustomerOption = {
+  id: number;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  boat_name?: string | null;
+};
 
 const NEW_CUSTOMER = "__new__";
 
@@ -129,20 +137,25 @@ function NewEstimateForm() {
         }}
       >
         {error ? <p style={{ color: "var(--danger)" }}>{error}</p> : null}
-        <div className="field">
-          <label>Customer</label>
-          <select
-            required
-            value={form.customer_id}
-            onChange={(e) => setForm({ ...form, customer_id: e.target.value, boat_id: "", location: "", yard_id: "" })}
-          >
-            <option value="">Select customer</option>
-            <option value={NEW_CUSTOMER}>New customer</option>
-            {customers.map((customer) => (
-              <option key={customer.id} value={customer.id}>{customer.name}</option>
-            ))}
-          </select>
-        </div>
+        <SearchableCombobox
+          label="Customer"
+          required
+          value={form.customer_id}
+          placeholder="Select customer"
+          emptyMessage="No customers match that search."
+          options={[
+            { value: "", label: "Select customer", pinned: true },
+            { value: NEW_CUSTOMER, label: "New customer", pinned: true },
+            ...customers.map((customer) => ({
+              value: String(customer.id),
+              key: `customer-${customer.id}`,
+              label: customer.name,
+              description: [customer.boat_name, customer.phone].filter(Boolean).join(" · ") || undefined,
+              keywords: [customer.email, customer.phone, customer.address, customer.boat_name],
+            })),
+          ]}
+          onChange={(customer_id) => setForm({ ...form, customer_id, boat_id: "", location: "", yard_id: "" })}
+        />
         {creatingCustomer ? (
           <>
             <div className="field"><label>Customer name</label><input required value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} /></div>
@@ -155,15 +168,23 @@ function NewEstimateForm() {
             <div className="field"><label>Customer notes</label><textarea value={newCustomer.notes} onChange={(e) => setNewCustomer({ ...newCustomer, notes: e.target.value })} /></div>
           </>
         ) : (
-          <div className="field">
-            <label>Boat</label>
-            <select value={form.boat_id} onChange={(e) => setForm({ ...form, boat_id: e.target.value })}>
-              <option value="">No boat selected</option>
-              {boats.map((item) => (
-                <option key={item.id} value={item.id}>{item.name} {item.type ? `· ${item.type}` : ""}</option>
-              ))}
-            </select>
-          </div>
+          <SearchableCombobox
+            label="Boat"
+            value={form.boat_id}
+            placeholder="No boat selected"
+            emptyMessage="No boats match that search."
+            options={[
+              { value: "", label: "No boat selected", pinned: true },
+              ...boats.map((item) => ({
+                value: String(item.id),
+                key: `boat-${item.id}`,
+                label: item.name,
+                description: [item.type, item.location].filter(Boolean).join(" · ") || undefined,
+                keywords: [item.type, item.location, item.notes],
+              })),
+            ]}
+            onChange={(boat_id) => setForm({ ...form, boat_id })}
+          />
         )}
         <JobLocationField
           key={form.customer_id || "none"}

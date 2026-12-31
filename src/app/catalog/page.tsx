@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SearchableCombobox } from "@/components/SearchableCombobox";
 import { api } from "@/lib/client";
 import { money } from "@/lib/format";
 import type { CatalogItem, ColumnMapping, PriceList, SheetPreview } from "@/lib/types";
@@ -287,14 +288,30 @@ export default function CatalogPage() {
             <h3>Search catalog</h3>
             <div className="row">
               <input className="search" placeholder="Part number, description, brand, distributor" value={q} onChange={(e) => setQ(e.target.value)} />
-              <select value={distributor} onChange={(e) => setDistributor(e.target.value)} style={{ minHeight: 44, borderRadius: 12 }}>
-                <option value="">All distributors</option>
-                {facets.distributors.map((name) => <option key={name}>{name}</option>)}
-              </select>
-              <select value={brand} onChange={(e) => setBrand(e.target.value)} style={{ minHeight: 44, borderRadius: 12 }}>
-                <option value="">All brands</option>
-                {facets.brands.map((name) => <option key={name}>{name}</option>)}
-              </select>
+              <SearchableCombobox
+                ariaLabel="Distributor"
+                value={distributor}
+                placeholder="All distributors"
+                emptyMessage="No distributors match that search."
+                className="catalog-filter"
+                options={[
+                  { value: "", label: "All distributors", pinned: true },
+                  ...facets.distributors.map((name) => ({ value: name, label: name })),
+                ]}
+                onChange={setDistributor}
+              />
+              <SearchableCombobox
+                ariaLabel="Brand"
+                value={brand}
+                placeholder="All brands"
+                emptyMessage="No brands match that search."
+                className="catalog-filter"
+                options={[
+                  { value: "", label: "All brands", pinned: true },
+                  ...facets.brands.map((name) => ({ value: name, label: name })),
+                ]}
+                onChange={setBrand}
+              />
               <button className="btn" type="button" onClick={() => loadItems()}>Search</button>
             </div>
             <div className="table-wrap" style={{ marginTop: 12 }}>

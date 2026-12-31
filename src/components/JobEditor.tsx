@@ -7,6 +7,7 @@ import { BoatLocationField } from "@/components/BoatLocationField";
 import { FilePanel } from "@/components/FilePanel";
 import { JobLocationField } from "@/components/JobLocationField";
 import { PartSearch } from "@/components/PartSearch";
+import { SearchableCombobox } from "@/components/SearchableCombobox";
 import { PartyHeader } from "@/components/PartyHeader";
 import { RecordingsPanel } from "@/components/RecordingsPanel";
 import { ScopeList } from "@/components/ScopeList";
@@ -242,18 +243,21 @@ export function JobEditor({ kind }: { kind: "work_order" | "estimate" }) {
             <h3>Job details</h3>
             <div className="field"><label>Title</label><input value={job.title} onChange={(e) => setJob({ ...job, title: e.target.value })} /></div>
             {estimate ? null : (
-              <div className="field">
-                <label>Status</label>
-                <select
-                  value={job.status_id}
-                  onChange={async (e) => {
-                    const status_id = Number(e.target.value);
-                    setJob(await api<WorkOrderDetail>(`${apiBase}/${job.id}`, { method: "PATCH", body: JSON.stringify({ status_id }) }));
-                  }}
-                >
-                  {statusChoices.map((status) => <option key={status.id} value={status.id}>{status.name}</option>)}
-                </select>
-              </div>
+              <SearchableCombobox
+                label="Status"
+                value={String(job.status_id)}
+                placeholder="Select status"
+                emptyMessage="No statuses match that search."
+                options={statusChoices.map((status) => ({
+                  value: String(status.id),
+                  key: `status-${status.id}`,
+                  label: status.name,
+                }))}
+                onChange={async (next) => {
+                  const status_id = Number(next);
+                  setJob(await api<WorkOrderDetail>(`${apiBase}/${job.id}`, { method: "PATCH", body: JSON.stringify({ status_id }) }));
+                }}
+              />
             )}
             <div className="field"><label>Scheduled date</label><input type="date" value={job.scheduled_date || ""} onChange={(e) => setJob({ ...job, scheduled_date: e.target.value })} /></div>
             <div className="field"><label>Due date</label><input type="date" value={job.due_date || ""} onChange={(e) => setJob({ ...job, due_date: e.target.value })} /></div>
@@ -372,28 +376,33 @@ export function JobEditor({ kind }: { kind: "work_order" | "estimate" }) {
                 <div className="field"><label>Phone</label><input value={party.phone} onChange={(e) => setParty({ ...party, phone: e.target.value })} /></div>
                 <div className="field"><label>Customer address</label><input value={party.address} onChange={(e) => setParty({ ...party, address: e.target.value })} /></div>
                 <div className="field"><label>Customer notes</label><textarea value={party.notes} onChange={(e) => setParty({ ...party, notes: e.target.value })} /></div>
-                <div className="field">
-                  <label>Boat on this job</label>
-                  <select
-                    value={party.boat_id}
-                    onChange={(e) => {
-                      const selected = boats.find((boat) => String(boat.id) === e.target.value);
-                      setParty({
-                        ...party,
-                        boat_id: e.target.value,
-                        boat_name: selected?.name || "",
-                        boat_type: selected?.type || "",
-                        boat_location: selected?.location || "",
-                        boat_notes: selected?.notes || "",
-                      });
-                    }}
-                  >
-                    <option value="">No boat / add new</option>
-                    {boats.map((boat) => (
-                      <option key={boat.id} value={boat.id}>{boat.name}</option>
-                    ))}
-                  </select>
-                </div>
+                <SearchableCombobox
+                  label="Boat on this job"
+                  value={party.boat_id}
+                  placeholder="No boat / add new"
+                  emptyMessage="No boats match that search."
+                  options={[
+                    { value: "", label: "No boat / add new", pinned: true },
+                    ...boats.map((boat) => ({
+                      value: String(boat.id),
+                      key: `boat-${boat.id}`,
+                      label: boat.name,
+                      description: [boat.type, boat.location].filter(Boolean).join(" · ") || undefined,
+                      keywords: [boat.type, boat.location, boat.notes],
+                    })),
+                  ]}
+                  onChange={(boat_id) => {
+                    const selected = boats.find((boat) => String(boat.id) === boat_id);
+                    setParty({
+                      ...party,
+                      boat_id,
+                      boat_name: selected?.name || "",
+                      boat_type: selected?.type || "",
+                      boat_location: selected?.location || "",
+                      boat_notes: selected?.notes || "",
+                    });
+                  }}
+                />
                 <div className="field"><label>Boat name</label><input value={party.boat_name} onChange={(e) => setParty({ ...party, boat_name: e.target.value })} /></div>
                 <div className="field"><label>Boat type</label><input value={party.boat_type} onChange={(e) => setParty({ ...party, boat_type: e.target.value })} /></div>
                 <BoatLocationField yards={yards} value={party.boat_location} onChange={(boat_location) => setParty({ ...party, boat_location })} />

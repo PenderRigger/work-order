@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { SearchableCombobox, type SearchableOption } from "@/components/SearchableCombobox";
 import { api } from "@/lib/client";
 import { yardKindLabel, yardLocationText } from "@/lib/yards";
 import type { Yard } from "@/lib/types";
@@ -19,8 +20,6 @@ export function BoatLocationField({
   label?: string;
 }) {
   const [yards, setYards] = useState<Yard[]>(yardsProp || []);
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (yardsProp) {
@@ -30,60 +29,31 @@ export function BoatLocationField({
     api<Yard[]>("/api/yards").then(setYards).catch(() => setYards([]));
   }, [yardsProp]);
 
-  useEffect(() => {
-    function onDocClick(event: MouseEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
-
-  const matches = useMemo(() => {
-    const q = value.trim().toLowerCase();
-    const rows = !q
-      ? yards
-      : yards.filter((yard) =>
-          [yard.name, yard.address, yardLocationText(yard), yardKindLabel(yard.kind)]
-            .filter(Boolean)
-            .some((part) => String(part).toLowerCase().includes(q))
-        );
-    return rows.slice(0, 12);
-  }, [value, yards]);
+  const options = useMemo<SearchableOption[]>(
+    () =>
+      yards.map((yard) => ({
+        value: yardLocationText(yard),
+        key: `yard-${yard.id}`,
+        label: yard.name,
+        description: [yardKindLabel(yard.kind), yard.address].filter(Boolean).join(" · "),
+        keywords: [yard.address, yardLocationText(yard), yardKindLabel(yard.kind), yard.phone],
+      })),
+    [yards]
+  );
 
   return (
-    <div className="field boat-location-field" ref={rootRef}>
-      <label htmlFor={id}>{label}</label>
-      <input
+    <div className="boat-location-field">
+      <SearchableCombobox
         id={id}
+        label={label}
+        ariaLabel={label}
+        mode="suggest"
         value={value}
+        onChange={onChange}
+        options={options}
         placeholder="Start typing a yard, marina, or address"
-        autoComplete="off"
-        onFocus={() => setOpen(true)}
-        onChange={(e) => {
-          onChange(e.target.value);
-          setOpen(true);
-        }}
+        emptyMessage="No saved yards match. You can keep this address."
       />
-      {open && matches.length ? (
-        <div className="job-location-menu" role="listbox" aria-label="Saved yards and marinas">
-          {matches.map((yard) => (
-            <button
-              key={yard.id}
-              type="button"
-              role="option"
-              aria-selected={value === yardLocationText(yard)}
-              onClick={() => {
-                onChange(yardLocationText(yard));
-                setOpen(false);
-              }}
-            >
-              <strong>{yard.name}</strong>
-              <span className="muted"> · {yardKindLabel(yard.kind)}</span>
-              {yard.address ? <div className="muted">{yard.address}</div> : null}
-            </button>
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }
